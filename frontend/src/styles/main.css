@@ -1,0 +1,205 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============ 基础排版 ============ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-base text-ink-700;
+    margin: 0;
+    font-feature-settings: 'ss01', 'cv05';
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink-900;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+  }
+
+  ::selection {
+    background: rgb(var(--teal-100));
+    color: rgb(var(--brand-900));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--brand-500) / 0.55);
+    outline-offset: 2px;
+  }
+
+  /* 细腻滚动条 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(var(--line-strong));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--ink-300));
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ============ 可复用排版工具 ============ */
+@layer components {
+  /* 数字：等宽表格数字，监测数据不跳动 */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+
+  /* 分区小标题：极小的字距标签 */
+  .eyebrow {
+    @apply text-micro font-medium uppercase text-ink-400;
+  }
+
+  /* 面板：三种不同质感，避免全站同一张卡片 */
+  .panel {
+    @apply rounded-lg border border-line bg-surface;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel-quiet {
+    @apply rounded-md border border-line/70 bg-surface/70;
+  }
+  .panel-flat {
+    @apply rounded-md border border-line/60 bg-surface-muted/60;
+  }
+  .panel-dark {
+    @apply rounded-xl bg-brand-800 text-shell-ink;
+    box-shadow: 0 30px 60px -46px rgba(8, 26, 42, 0.8);
+  }
+
+  /* 细网格背景：用于暗色监控区 */
+  .grid-noise {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+
+  /* 骨架屏微光 */
+  .shimmer {
+    background: linear-gradient(
+      100deg,
+      rgb(var(--inset)) 28%,
+      rgb(var(--surface)) 46%,
+      rgb(var(--inset)) 64%
+    );
+    background-size: 220% 100%;
+    @apply animate-shimmer;
+  }
+
+  /* 输入控件统一外观 */
+  .field {
+    @apply h-9 w-full rounded-sm border border-line bg-surface px-3 text-base text-ink-900;
+    transition: border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  .field::placeholder {
+    @apply text-ink-300;
+  }
+  .field:hover {
+    @apply border-line-strong;
+  }
+  .field:focus {
+    @apply border-brand-500 bg-white outline-none;
+    box-shadow: 0 0 0 3px rgb(var(--brand-500) / 0.12);
+  }
+  .field-invalid {
+    @apply border-danger-500;
+  }
+  .field-invalid:focus {
+    @apply border-danger-500;
+    box-shadow: 0 0 0 3px rgb(var(--danger-500) / 0.13);
+  }
+}
+
+/* ============ 页面 / 元素过渡 ============ */
+.page-enter-active {
+  transition: opacity 0.26s var(--ease-out), transform 0.26s var(--ease-out);
+}
+.page-leave-active {
+  transition: opacity 0.14s var(--ease-in-out);
+  position: absolute;
+  inset: 0;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s var(--ease-out);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-fade-enter-active {
+  transition: all 0.24s var(--ease-out);
+}
+.slide-fade-leave-active {
+  transition: all 0.16s var(--ease-in-out);
+}
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.list-enter-active,
+.list-leave-active {
+  transition: all 0.3s var(--ease-out);
+}
+.list-enter-from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+.list-leave-to {
+  opacity: 0;
+  transform: translateX(12px);
+}
+.list-move {
+  transition: transform 0.3s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

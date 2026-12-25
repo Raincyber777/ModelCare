@@ -1,0 +1,439 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  AudioLines,
+  CircleSlash,
+  Clock,
+  Eye,
+  EyeOff,
+  Maximize2,
+  MonitorPlay,
+  Pause,
+  Play,
+  RefreshCw,
+  Square,
+  Wifi,
+} from 'lucide-vue-next'
+import { api } from '@/api'
+import type { AudioEvent, RecognitionEvent, VideoSource } from '@/types'
+import { subscribeLiveFeed } from '@/mock/realtime'
+import PageHeader from '@/components/PageHeader.vue'
+import PanelCard from '@/components/PanelCard.vue'
+import VideoMonitorCard from '@/components/VideoMonitorCard.vue'
+import RecognitionEventItem from '@/components/RecognitionEventItem.vue'
+import RecognitionDetailDrawer from '@/components/RecognitionDetailDrawer.vue'
+import StatusIndicator from '@/components/StatusIndicator.vue'
+import DemoBadge from '@/components/DemoBadge.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppTag from '@/components/ui/AppTag.vue'
+import SegmentedControl from '@/components/ui/SegmentedControl.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import { deviceStatusMeta } from '@/utils/status'
+import { formatRelative, formatTime, maskRtsp } from '@/utils/format'
+
+const router = useRouter()
+
+const loading = ref(true)
+const sources = ref<VideoSource[]>([])
+const selectedId = ref<string | null>(null)
+const layout = ref<'2x2' | 'focus' | 'single'>('2x2')
+const area = ref('all')
+const liveEvents = ref<RecognitionEvent[]>([])
+const audioPool = ref<AudioEvent[]>([])
+const paused = ref(false)
+const drawerOpen = ref(false)
+const activeEvent = ref<RecognitionEvent | null>(null)
+const showRtsp = ref(false)
+const clock = ref('')
+
+let stopFeed: (() => void) | null = null
+let clockTimer: number | undefined
+
+function tickClock() {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  clock.value = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function startFeed() {
+  if (stopFeed) return
+  stopFeed = subscribeLiveFeed((tick) => {
+    liveEvents.value = [tick.recognition, ...liveEvents.value].slice(0, 12)
+    if (tick.audio) audioPool.value = [tick.audio, ...audioPool.value].slice(0, 30)
+  })
+}
+
+function stopLiveFeed() {
+  stopFeed?.()
+  stopFeed = null
+}
+
+function togglePause() {
+  paused.value = !paused.value
+  if (paused.value) stopLiveFeed()
+  else startFeed()
+}
+
+async function load() {
+  loading.value = true
+  sources.value = await api.listSources()
+  const seeded = await api.listEvents({ pageSize: 3 })
+  liveEvents.value = seeded.items
+  selectedId.value = sources.value.find((s) => s.status === 'online')?.id ?? sources.value[0]?.id ?? null
+  loading.value = false
+  startFeed()
+}
+
+onMounted(() => {
+  tickClock()
+  clockTimer = window.setInterval(tickClock, 1000)
+  load()
+})
+
+onBeforeUnmount(() => {
+  stopLiveFeed()
+  window.clearInterval(clockTimer)
+})
+
+const areas = computed(() => {
+  const set = new Set(sources.value.map((s) => s.area.split(' · ')[0]))
+  return [{ label: '全部区域', value: 'all' }, ...Array.from(set).map((a) => ({ label: a, value: a }))]
+})
+
+const filtered = computed(() =>
+  area.value === 'all' ? sources.value : sources.value.filter((s) => s.area.startsWith(area.value)),
+)
+
+const visible = computed(() => {
+  const list = [...filtered.value]
+  return list.sort((a, b) => {
+    const rank = (s: VideoSource) => (s.status === 'online' ? 0 : s.status === 'degraded' ? 1 : s.status === 'connecting' ? 2 : 3)
+    return rank(a) - rank(b)
+  })
+})
+
+const gridSources = computed(() => visible.value.slice(0, 4))
+const selected = computed(() => sources.value.find((s) => s.id === selectedId.value) ?? null)
+const others = computed(() => filtered.value.filter((s) => s.id !== selectedId.value).slice(0, 4))
+
+const onlineCount = computed(
+  () => sources.value.filter((s) => s.status === 'online' || s.status === 'degraded').length,
+)
+
+const layoutOptions = [
+  { label: '四宫格', value: '2x2' },
+  { label: '主画面', value: 'focus' },
+  { label: '单路', value: 'single' },
+]
+
+function select(source: VideoSource) {
+  selectedId.value = source.id
+}
+
+function expand(source: VideoSource) {
+  selectedId.value = source.id
+  layout.value = 'single'
+}
+
+function openEvent(event: RecognitionEvent) {
+  activeEvent.value = event
+  drawerOpen.value = true
+}
+
+function onReviewed(updated: RecognitionEvent) {
+  liveEvents.value = liveEvents.value.map((e) => (e.id === updated.id ? updated : e))
+}
+</script>
+
+<template>
+  <div class="mx-auto max-w-[1600px]">
+    <PageHeader
+      eyebrow="Real-time Monitoring"
+      title="实时监控"
+      description="多路视频统一监测与实时识别事件观察。当前尚未接入 RTSP，画面区域展示的是测试信号占位效果。"
+    >
+      <template #actions>
+        <div class="hidden items-center gap-2 rounded-sm border border-line bg-surface px-2.5 py-1.5 sm:flex">
+          <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-500" />
+          <span class="text-[11px] text-ink-500">实时链路</span>
+          <span class="tnum font-mono text-[11px] text-ink-800">{{ clock }}</span>
+        </div>
+        <AppButton size="sm" @click="load">
+          <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
+          重新连接
+        </AppButton>
+      </template>
+    </PageHeader>
+
+    <LoadingState v-if="loading" class="mt-8" :rows="5" label="正在载入视频源与识别事件" />
+
+    <div v-else class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
+      <!-- 监控工作区 -->
+      <section class="overflow-hidden rounded-xl bg-shell-900 p-3 shadow-[0_26px_60px_-46px_rgba(8,26,42,0.85)]">
+        <header class="flex flex-wrap items-center justify-between gap-3 px-1.5 pb-3 pt-1">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5 text-xs font-medium text-white/90">
+              <MonitorPlay class="h-4 w-4 text-teal-500" />
+              实时画面
+            </span>
+            <span class="tnum rounded-xs border border-white/10 bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-shell-dim">
+              {{ onlineCount }} / {{ sources.length }} 路在线
+            </span>
+            <div class="relative">
+              <select
+                v-model="area"
+                class="h-7 appearance-none rounded-xs border border-white/12 bg-white/[0.06] pl-2 pr-6 text-[11px] text-white/85 outline-none transition-colors hover:border-white/25"
+              >
+                <option v-for="item in areas" :key="item.value" :value="item.value" class="text-ink-900">
+                  {{ item.label }}
+                </option>
+              </select>
+              <span class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[8px] text-white/50">▼</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <SegmentedControl v-model="layout" :options="layoutOptions" size="sm" tone="dark" />
+            <button
+              class="flex h-7 w-7 items-center justify-center rounded-xs border border-white/12 text-white/60 transition-colors hover:border-white/25 hover:text-white"
+              title="全屏查看（演示）"
+            >
+              <Maximize2 class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </header>
+
+        <!-- 四宫格 -->
+        <div v-if="layout === '2x2'" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <VideoMonitorCard
+            v-for="source in gridSources"
+            :key="source.id"
+            :source="source"
+            :selected="source.id === selectedId"
+            @select="select"
+            @expand="expand"
+          />
+          <div
+            v-if="gridSources.length < 4"
+            class="flex aspect-video items-center justify-center rounded-md border border-dashed border-white/10 bg-white/[0.02]"
+          >
+            <div class="text-center">
+              <Square class="mx-auto h-4 w-4 text-white/25" />
+              <p class="mt-2 text-[11px] text-shell-dim/60">该区域可用视频源不足 4 路</p>
+              <RouterLink to="/devices/video" class="mt-1 inline-block text-[11px] text-teal-100/80 hover:underline">
+                新增视频源
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主画面 + 缩略图 -->
+        <div v-else-if="layout === 'focus'" class="flex flex-col gap-2.5">
+          <VideoMonitorCard
+            v-if="selected"
+            :source="selected"
+            selected
+            @select="select"
+            @expand="expand"
+          />
+          <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <VideoMonitorCard
+              v-for="source in others"
+              :key="source.id"
+              :source="source"
+              @select="select"
+              @expand="expand"
+            />
+          </div>
+        </div>
+
+        <!-- 单路 -->
+        <div v-else class="flex flex-col gap-2.5">
+          <div class="mx-auto w-full max-w-[1080px]">
+            <VideoMonitorCard
+              v-if="selected"
+              :source="selected"
+              selected
+              @select="select"
+              @expand="expand"
+            />
+          </div>
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            <button
+              v-for="source in filtered"
+              :key="source.id"
+              class="flex shrink-0 items-center gap-2 rounded-xs border px-2.5 py-1.5 text-[11px] transition-colors"
+              :class="
+                source.id === selectedId
+                  ? 'border-teal-500/45 bg-teal-500/10 text-teal-100'
+                  : 'border-white/10 bg-white/[0.03] text-shell-dim hover:border-white/25 hover:text-white/90'
+              "
+              @click="select(source)"
+            >
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="
+                  source.status === 'online'
+                    ? 'bg-ok-500'
+                    : source.status === 'degraded'
+                      ? 'bg-warn-500'
+                      : source.status === 'connecting'
+                        ? 'bg-brand-500'
+                        : 'bg-danger-500'
+                "
+              />
+              {{ source.name }}
+            </button>
+          </div>
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1.5 pb-0.5 pt-3 text-[10px] text-shell-dim/60">
+          <span class="flex items-center gap-1.5">
+            <Wifi class="h-3 w-3" /> 推理服务：未接入（等待 ai_engine）
+          </span>
+          <span class="flex items-center gap-1.5">
+            <CircleSlash class="h-3 w-3" /> 画面为测试信号，非真实视频流
+          </span>
+          <span class="ml-auto flex items-center gap-1.5">
+            <span class="h-1 w-1 rounded-full bg-teal-500" />
+            事件流：{{ paused ? '已暂停' : '演示推送中' }}
+          </span>
+        </footer>
+      </section>
+
+      <!-- 右侧事件栏 -->
+      <aside class="flex flex-col gap-4">
+        <PanelCard
+          title="实时识别事件"
+          subtitle="演示事件流 · 约 7 秒推送一次"
+          :padded="false"
+          class="min-h-[380px]"
+        >
+          <template #badge>
+            <span
+              class="inline-flex items-center gap-1 rounded-xs border border-teal-500/25 bg-teal-100/60 px-1.5 py-0.5 text-[10px] text-teal-600"
+            >
+              <span class="h-1 w-1 rounded-full" :class="paused ? 'bg-idle-500' : 'animate-pulse-dot bg-teal-500'" />
+              {{ paused ? '已暂停' : 'LIVE' }}
+            </span>
+          </template>
+          <template #actions>
+            <button
+              class="flex h-7 w-7 items-center justify-center rounded-xs border border-line text-ink-500 transition-colors hover:border-line-strong hover:text-ink-900"
+              :title="paused ? '继续推送' : '暂停推送'"
+              @click="togglePause"
+            >
+              <Play v-if="paused" class="h-3 w-3" />
+              <Pause v-else class="h-3 w-3" />
+            </button>
+          </template>
+
+          <div class="max-h-[420px] overflow-y-auto px-2 pb-2">
+            <TransitionGroup name="list">
+              <RecognitionEventItem
+                v-for="event in liveEvents"
+                :key="event.id"
+                :event="event"
+                compact
+                :live="event.status === 'processing'"
+                :show-status="false"
+                @select="openEvent"
+              />
+            </TransitionGroup>
+            <p v-if="!liveEvents.length" class="py-6 text-center text-xs text-ink-400">
+              暂无实时事件，等待推送
+            </p>
+          </div>
+        </PanelCard>
+
+        <!-- 当前画面信息 -->
+        <PanelCard v-if="selected" title="画面信息" :subtitle="selected.name">
+          <template #actions>
+            <StatusIndicator
+              :tone="deviceStatusMeta[selected.status].tone"
+              :label="deviceStatusMeta[selected.status].label"
+              variant="pill"
+            />
+          </template>
+          <dl class="divide-y divide-line/70">
+            <div class="flex items-center justify-between py-2 text-xs">
+              <dt class="text-ink-500">护理区域</dt>
+              <dd class="text-ink-800">{{ selected.area }}</dd>
+            </div>
+            <div class="flex items-center justify-between py-2 text-xs">
+              <dt class="text-ink-500">分辨率 / 帧率</dt>
+              <dd class="tnum font-mono text-[11px] text-ink-700">
+                {{ selected.resolution }} · {{ selected.fps }} FPS
+              </dd>
+            </div>
+            <div class="flex items-center justify-between py-2 text-xs">
+              <dt class="text-ink-500">解码延迟</dt>
+              <dd class="tnum text-ink-800">{{ selected.latencyMs ?? '—' }} ms</dd>
+            </div>
+            <div class="flex items-center justify-between py-2 text-xs">
+              <dt class="text-ink-500">最近连接</dt>
+              <dd class="text-ink-800">{{ formatRelative(selected.lastConnectedAt) }}</dd>
+            </div>
+            <div class="py-2">
+              <div class="flex items-center justify-between text-xs">
+                <dt class="text-ink-500">RTSP 地址</dt>
+                <button
+                  class="flex items-center gap-1 text-[11px] text-brand-600 hover:underline"
+                  @click="showRtsp = !showRtsp"
+                >
+                  <EyeOff v-if="showRtsp" class="h-3 w-3" />
+                  <Eye v-else class="h-3 w-3" />
+                  {{ showRtsp ? '隐藏' : '显示' }}
+                </button>
+              </div>
+              <dd class="mt-1 break-all rounded-xs bg-surface-muted/70 px-2 py-1.5 font-mono text-[10px] leading-4 text-ink-500">
+                {{ showRtsp ? selected.rtsp : maskRtsp(selected.rtsp) }}
+              </dd>
+              <p class="mt-1 text-[10px] text-ink-400">凭据默认脱敏，展示内容为演示配置。</p>
+            </div>
+          </dl>
+          <div class="mt-2 flex items-center gap-2 border-t border-line/70 pt-3">
+            <AppTag :tone="selected.recognitionEnabled ? 'teal' : 'neutral'">
+              {{ selected.recognitionEnabled ? '识别已启用' : '识别未启用' }}
+            </AppTag>
+            <DemoBadge />
+            <AppButton size="sm" variant="ghost" class="ml-auto" @click="router.push('/devices/video')">
+              设备配置
+            </AppButton>
+          </div>
+        </PanelCard>
+
+        <!-- 音频通道 -->
+        <div class="rounded-lg border border-line bg-surface p-4 shadow-sm">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-2">
+              <span class="flex h-7 w-7 items-center justify-center rounded-xs bg-inset text-ink-400">
+                <AudioLines class="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <p class="text-xs font-medium text-ink-800">环境音频通道</p>
+                <p class="text-[10px] text-ink-400">未配置采集设备</p>
+              </div>
+            </div>
+            <StatusIndicator tone="idle" label="未接入" variant="pill" />
+          </div>
+          <p class="mt-2.5 flex items-center gap-1.5 text-[11px] leading-5 text-ink-500">
+            <Clock class="h-3 w-3 text-ink-300" />
+            最近音频事件
+            <span class="tnum">{{ audioPool[0] ? formatTime(audioPool[0].occurredAt, true) : '—' }}</span>
+          </p>
+          <RouterLink to="/audio" class="mt-2 inline-flex items-center gap-1 text-[11px] text-brand-600 hover:underline">
+            查看音频事件
+          </RouterLink>
+        </div>
+      </aside>
+    </div>
+
+    <RecognitionDetailDrawer
+      v-model:open="drawerOpen"
+      :event="activeEvent"
+      :audio-events="audioPool"
+      @reviewed="onReviewed"
+    />
+  </div>
+</template>

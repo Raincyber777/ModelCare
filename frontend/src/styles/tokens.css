@@ -1,0 +1,123 @@
+/**
+ * 护程 · 设计令牌（Design Tokens）
+ * 单一数据源：Tailwind 主题与组件样式均引用此处的 CSS 变量。
+ * 颜色以 RGB 通道存储，以便 Tailwind 透明度修饰符正常工作。
+ */
+:root {
+  color-scheme: light;
+
+  /* —— 中性 / 画布 —— 暖白 + 极浅蓝灰 */
+  --canvas: 245 246 244;
+  --surface: 255 255 255;
+  --surface-muted: 241 243 242;
+  --inset: 234 238 237;
+  --line: 221 227 224;
+  --line-strong: 202 211 207;
+
+  /* —— 文本墨色 —— 深海军墨 */
+  --ink-900: 14 36 54;
+  --ink-800: 26 48 66;
+  --ink-700: 45 66 82;
+  --ink-600: 74 94 108;
+  --ink-500: 100 118 130;
+  --ink-400: 128 143 153;
+  --ink-300: 158 170 178;
+
+  /* —— 品牌 —— 深海军蓝 */
+  --brand-900: 8 26 42;
+  --brand-800: 12 36 56;
+  --brand-700: 18 52 78;
+  --brand-600: 26 72 104;
+  --brand-500: 38 94 130;
+  --brand-100: 226 236 242;
+  --brand-50: 239 244 247;
+
+  /* —— 辅助 —— 低饱和青绿 */
+  --teal-600: 47 118 106;
+  --teal-500: 62 142 128;
+  --teal-100: 224 238 234;
+
+  /* —— 状态色（语义明确，禁止混用）—— */
+  --ok-600: 46 112 76;
+  --ok-500: 60 133 92;
+  --ok-100: 228 240 232;
+
+  --warn-600: 163 101 26;
+  --warn-500: 188 122 38;
+  --warn-100: 251 240 224;
+
+  --danger-600: 156 60 52;
+  --danger-500: 178 74 64;
+  --danger-100: 250 232 229;
+
+  --idle-500: 134 144 151;
+  --idle-100: 237 240 241;
+
+  /* —— 监控暗色工作区 —— */
+  --shell-900: 10 24 36;
+  --shell-800: 15 33 48;
+  --shell-700: 22 44 62;
+  --shell-line: 44 66 84;
+  --shell-ink: 226 235 241;
+  --shell-ink-dim: 150 168 181;
+
+  /* —— 圆角 —— */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  /* —— 阴影：克制、分层 —— */
+  --shadow-xs: 0 1px 1px rgba(14, 36, 54, 0.04);
+  --shadow-sm: 0 1px 2px rgba(14, 36, 54, 0.05), 0 1px 1px rgba(14, 36, 54, 0.03);
+  --shadow-md: 0 10px 24px -16px rgba(14, 36, 54, 0.28), 0 1px 2px rgba(14, 36, 54, 0.05);
+  --shadow-lg: 0 24px 60px -32px rgba(14, 36, 54, 0.36), 0 2px 6px rgba(14, 36, 54, 0.05);
+
+  /* —— 动效 —— */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+
+  /* —— 字体 —— */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', Consolas, monospace;
+
+  /* —— 布局 —— */
+  --sidebar-w: 250px;
+  --sidebar-w-collapsed: 76px;
+  --header-h: 62px;
+}
+
+/* 深色主题（可选，保证对比度与语义色一致） */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: 13 22 30;
+  --surface: 20 32 43;
+  --surface-muted: 26 40 52;
+  --inset: 33 49 62;
+  --line: 47 65 80;
+  --line-strong: 63 84 100;
+
+  --ink-900: 232 239 244;
+  --ink-800: 216 226 233;
+  --ink-700: 194 208 218;
+  --ink-600: 168 185 197;
+  --ink-500: 146 165 178;
+  --ink-400: 126 146 160;
+  --ink-300: 104 124 138;
+
+  --brand-100: 31 53 72;
+  --brand-50: 26 44 60;
+
+  --teal-100: 27 55 52;
+  --ok-100: 26 52 38;
+  --warn-100: 56 43 23;
+  --danger-100: 58 32 30;
+  --idle-100: 42 52 60;
+}

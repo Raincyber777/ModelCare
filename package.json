@@ -1,0 +1,17 @@
+{
+  "name": "care-process-monitoring",
+  "private": true,
+  "version": "1.0.0",
+  "description": "护程 · CARE PROCESS MONITORING — 基于多模态边缘计算的照护行为实时识别软件 V1.0",
+  "scripts": {
+    "dev": "pnpm --dir frontend dev",
+    "build": "pnpm --dir frontend build",
+    "preview": "pnpm --dir frontend preview",
+    "typecheck": "pnpm --dir frontend typecheck",
+    "setup:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-backend.ps1",
+    "dev:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-backend.ps1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

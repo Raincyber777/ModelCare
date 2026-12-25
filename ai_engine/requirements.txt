@@ -1,0 +1,7 @@
+# AI 引擎可选依赖（当前阶段不安装，接入真实模型时再启用）
+opencv-python>=4.9
+ffmpeg-python>=0.2
+onnxruntime>=1.17
+torch>=2.2
+librosa>=0.10
+numpy>=1.26
