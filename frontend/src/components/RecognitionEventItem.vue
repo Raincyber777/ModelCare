@@ -6,7 +6,6 @@ import { formatDuration, formatTime } from '@/utils/format'
 import { recognitionStatusMeta } from '@/utils/status'
 import { categoryPalette } from '@/utils/category'
 import StatusIndicator from './StatusIndicator.vue'
-import DemoBadge from './DemoBadge.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -75,7 +74,6 @@ const confidenceTone = computed(() => {
           关联音频
         </span>
         <span class="ml-auto flex items-center gap-1.5">
-          <DemoBadge v-if="props.event.origin === 'demo'" :icon="false" />
           <StatusIndicator v-if="props.showStatus" :tone="meta.tone" :label="meta.label" size="sm" />
         </span>
       </span>

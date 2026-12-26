@@ -40,6 +40,8 @@ export interface EdgeDevice {
   network: 'wired' | 'wireless' | 'disconnected'
   modelDeployState: 'deployed' | 'pending' | 'none'
   deployedModels: number
+  /** 最近心跳时间：由节点上报，未接入时为空 */
+  lastHeartbeatAt: string | null
   origin: DataOrigin
 }
 
@@ -183,5 +185,12 @@ export interface SessionUser {
   name: string
   role: string
   account: string
+  isStaff?: boolean
   demo: boolean
+}
+
+/** 后端登录接口返回结构 */
+export interface LoginPayload {
+  token: string
+  user: SessionUser
 }

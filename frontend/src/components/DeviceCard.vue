@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Cpu, HardDrive, Info, Network, Timer, Zap } from 'lucide-vue-next'
+import { Activity, Cpu, HardDrive, Info, Network, Timer, Zap } from 'lucide-vue-next'
 import type { EdgeDevice } from '@/types'
 import AppProgress from './ui/AppProgress.vue'
 import StatusIndicator from './StatusIndicator.vue'
 import AppTag from './ui/AppTag.vue'
-import DemoBadge from './DemoBadge.vue'
+import { formatRelative } from '@/utils/format'
 
 const props = defineProps<{ device: EdgeDevice }>()
 
@@ -48,7 +48,6 @@ const memoryTone = computed(() => {
       <AppTag :tone="props.device.accelerator ? 'brand' : 'neutral'">
         {{ props.device.accelerator ?? '加速卡未识别' }}
       </AppTag>
-      <DemoBadge v-if="props.device.origin === 'demo'" :icon="false" />
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -86,6 +85,12 @@ const memoryTone = computed(() => {
         <span class="flex items-center gap-1.5 text-ink-500"><Timer class="h-3 w-3" /> 推理延迟</span>
         <span class="tnum text-ink-700">
           {{ props.device.inferenceLatencyMs === null ? '—' : `${props.device.inferenceLatencyMs} ms` }}
+        </span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs">
+        <span class="flex items-center gap-1.5 text-ink-500"><Activity class="h-3 w-3" /> 最近心跳</span>
+        <span class="tnum text-ink-700">
+          {{ props.device.lastHeartbeatAt ? formatRelative(props.device.lastHeartbeatAt) : '未上报' }}
         </span>
       </div>
     </div>

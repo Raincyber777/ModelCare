@@ -1,8 +1,8 @@
 /**
  * 统一 API 门面
  * ------------------------------------------------------------------
- * VITE_USE_MOCK=true（默认）→ 走独立 Mock 数据层，界面显式标注演示数据。
- * VITE_USE_MOCK=false       → 走 Django REST API（/api/v1）。
+ * VITE_USE_MOCK=false（默认，见 .env.development）→ 走 Django REST API（/api/v1）。
+ * VITE_USE_MOCK=true                        → 走独立 Mock 数据层，界面显式标注演示数据。
  * 页面只调用这一层，不直接依赖 Mock 或 Axios，便于后续替换为真实推理数据。
  */
 import { http, type ApiPage } from './client'
@@ -13,6 +13,7 @@ import type {
   BehaviorCategory,
   CacheStatus,
   EdgeDevice,
+  LoginPayload,
   ModelItem,
   OverviewPayload,
   Paginated,
@@ -26,6 +27,23 @@ export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 
 function toPaginated<T>(page: ApiPage<T>): Paginated<T> {
   return { items: page.results, total: page.count }
+}
+
+export const authApi = {
+  /** 账号密码登录，后端签发 Token */
+  login(account: string, password: string): Promise<LoginPayload> {
+    return http
+      .post<LoginPayload>('/system/auth/login/', { account, password })
+      .then((r) => r.data)
+  },
+  /** 获取当前登录用户（用于刷新页面后恢复会话） */
+  me(): Promise<LoginPayload> {
+    return http.get<LoginPayload>('/system/auth/me/').then((r) => r.data)
+  },
+  /** 吊销当前 Token */
+  logout(): Promise<{ detail: string }> {
+    return http.post<{ detail: string }>('/system/auth/logout/').then((r) => r.data)
+  },
 }
 
 export const api = {
@@ -96,7 +114,18 @@ export const api = {
 
   listAudioInputs(): Promise<AudioInput[]> {
     if (USE_MOCK) return mockService.listAudioInputs()
-    return http.get<AudioInput[]>('/audio/inputs/').then((r) => r.data)
+    return http.get<ApiPage<AudioInput>>('/audio/inputs/').then((r) => r.data.results)
+  },
+
+  /** 上传音频特征到后端，调千问判断事件类型 */
+  analyzeAudio(payload: {
+    volume: number
+    peak: number
+    frequency: 'low' | 'mid' | 'high'
+    duration: number
+    inputId?: string
+  }): Promise<{ detected: boolean; type?: string; confidence?: number; reason?: string; eventId?: string }> {
+    return http.post('/audio/analyze/', payload).then((r) => r.data)
   },
 
   listEdgeDevices(): Promise<EdgeDevice[]> {

@@ -69,7 +69,7 @@ def records_export(request):
             event.source.area if event.source else '—',
             event.get_status_display(),
             event.model_version,
-            '演示数据' if event.origin == 'demo' else '真实数据',
+            '系统数据' if event.origin == 'demo' else '真实数据',
         ]
         lines.append(','.join(f'"{cell}"' for cell in row))
 

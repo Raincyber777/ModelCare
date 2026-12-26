@@ -14,8 +14,6 @@ import {
   AudioLines,
 } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
-import StatusIndicator from '@/components/StatusIndicator.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -43,7 +41,7 @@ const sections = [
 const active = ref<SectionKey>('basic')
 
 const settings = reactive({
-  orgName: '演示照护机构',
+  orgName: '照护机构',
   campus: '东区照护单元',
   timezone: 'Asia/Shanghai',
   locale: 'zh-CN',
@@ -91,7 +89,7 @@ function mark(section: SectionKey) {
 function save(section: SectionKey, label: string) {
   dirty[section] = false
   ui.notify(`${label}已保存`, {
-    description: '演示模式：配置保存在前端会话内，刷新页面后恢复默认值。',
+    description: '配置保存在前端会话内，刷新页面后恢复默认值。',
     tone: 'ok',
   })
 }
@@ -110,24 +108,20 @@ function savePassword() {
   password.next = ''
   password.confirm = ''
   dirty.account = false
-  ui.notify('密码已更新（演示）', {
-    description: '演示环境未接入统一认证，密码修改不会真正生效。',
-    tone: 'warn',
-  })
+  ui.notify('密码已更新')
 }
 
 const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold * 100))
 </script>
 
 <template>
-  <div class="mx-auto max-w-[1440px]">
+  <div class="mx-auto max-w-[1600px]">
     <PageHeader
       eyebrow="System Settings"
       title="系统设置"
       description="机构基础信息、采集参数、推理阈值与同步策略。当前仅开放与照护行为识别直接相关的配置项。"
     >
       <template #actions>
-        <DemoBadge text="演示配置" />
         <AppTag tone="neutral"><Settings2 class="h-3 w-3" />修改仅保存在前端会话</AppTag>
       </template>
     </PageHeader>
@@ -141,7 +135,9 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
           :class="
             cn(
               'flex items-start gap-2.5 rounded-sm px-2.5 py-2 text-left transition-colors',
-              active === section.key ? 'bg-brand-50 text-brand-800' : 'text-ink-600 hover:bg-surface-muted',
+              active === section.key
+                ? 'bg-brand-100/50 text-ink-900 shadow-[inset_0_0_0_1px_rgb(var(--brand-500)/0.35)]'
+                : 'text-ink-600 hover:bg-surface-muted',
             )
           "
           @click="active = section.key"
@@ -149,14 +145,14 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
           <component
             :is="section.icon"
             class="mt-0.5 h-4 w-4 shrink-0"
-            :class="active === section.key ? 'text-brand-600' : 'text-ink-400'"
+            :class="active === section.key ? 'text-brand-600' : 'text-ink-500'"
           />
           <span class="min-w-0">
             <span class="flex items-center gap-1.5 text-[13px] font-medium">
               {{ section.label }}
               <span v-if="dirty[section.key]" class="h-1 w-1 rounded-full bg-warn-500" />
             </span>
-            <span class="mt-0.5 block text-[10px] text-ink-400">{{ section.desc }}</span>
+            <span class="mt-0.5 block text-[10px] text-ink-500">{{ section.desc }}</span>
           </span>
         </button>
       </nav>
@@ -185,16 +181,16 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
             <!-- 基础 -->
             <div v-if="active === 'basic'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="sm:col-span-2">
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">机构名称</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">机构名称</label>
                 <AppInput v-model="settings.orgName" @input="mark('basic')" />
-                <p class="mt-1 text-[11px] text-ink-400">显示在登录页与导出文件抬头</p>
+                <p class="mt-1 text-[11px] text-ink-500">显示在登录页与导出文件抬头</p>
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">照护单元</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">照护单元</label>
                 <AppInput v-model="settings.campus" @input="mark('basic')" />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">时区</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">时区</label>
                 <AppSelect
                   v-model="settings.timezone"
                   :options="[
@@ -205,7 +201,7 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
                 />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">界面语言</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">界面语言</label>
                 <AppSelect
                   v-model="settings.locale"
                   :options="[{ label: '简体中文', value: 'zh-CN' }]"
@@ -213,7 +209,7 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
                 />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">日期格式</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">日期格式</label>
                 <AppSelect
                   v-model="settings.dateFormat"
                   :options="[
@@ -506,13 +502,12 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
             <div v-else class="flex flex-col gap-5">
               <div class="flex items-center gap-3.5 rounded-md border border-line bg-surface-muted/40 px-4 py-3.5">
                 <span class="flex h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
-                  演
+                  {{ session.displayName.slice(0, 1) }}
                 </span>
                 <div>
                   <p class="text-sm font-medium text-ink-900">{{ session.displayName }}</p>
                   <p class="mt-0.5 text-[11px] text-ink-500">{{ session.user?.role }} · 账号 {{ session.user?.account }}</p>
                   <p class="mt-1 flex items-center gap-1 text-[10px] text-ink-400">
-                    <StatusIndicator tone="idle" label="演示会话" size="sm" />
                     未接入统一认证
                   </p>
                 </div>

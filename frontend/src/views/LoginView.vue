@@ -4,9 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, AudioLines, Cpu, Lock, ShieldCheck, User, WifiOff } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
-import AppCheckbox from '@/components/ui/AppCheckbox.vue'
 import BrandMark from '@/components/BrandMark.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
@@ -15,9 +13,8 @@ const route = useRoute()
 const session = useSessionStore()
 const ui = useUiStore()
 
-const account = ref('demo')
+const account = ref('')
 const password = ref('')
-const remember = ref(session.remember)
 const loading = ref(false)
 const errors = ref<{ account?: string; password?: string; form?: string }>({})
 
@@ -34,27 +31,33 @@ async function onSubmit() {
   errors.value = {}
   if (!validate()) return
   loading.value = true
-  await new Promise((resolve) => setTimeout(resolve, 720))
-  session.signIn(account.value.trim(), remember.value)
-  ui.notify('已进入演示工作台', {
-    description: '当前为演示会话，未接入统一认证；页面数据均为演示数据。',
-    tone: 'ok',
-  })
-  loading.value = false
-  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
-  router.push(redirect)
+  try {
+    await session.login(account.value.trim(), password.value)
+    ui.notify('登录成功', {
+      description: `欢迎回到护程，${session.user?.name ?? ''}。`,
+      tone: 'ok',
+    })
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
+    router.push(redirect)
+  } catch (err: unknown) {
+    const detail =
+      (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+      '登录失败，请检查账号密码或后端服务是否在线'
+    errors.value = { form: detail }
+  } finally {
+    loading.value = false
+  }
 }
 
 function forgotPassword() {
-  ui.notify('演示环境未开放密码找回', {
-    description: '请联系机构管理员重置账号，或使用演示账号 demo 登录。',
+  ui.notify('请联系机构管理员重置账号', {
     tone: 'warn',
   })
 }
 </script>
 
 <template>
-  <div class="min-h-screen bg-canvas lg:grid lg:grid-cols-[1.08fr_1fr]">
+  <div class="login-static-light min-h-screen bg-canvas lg:grid lg:grid-cols-[1.08fr_1fr]">
     <!-- 品牌侧 -->
     <section class="relative hidden overflow-hidden bg-brand-900 px-12 py-10 lg:flex lg:flex-col lg:justify-between xl:px-16">
       <div
@@ -148,7 +151,7 @@ function forgotPassword() {
     </section>
 
     <!-- 登录侧 -->
-    <section class="relative flex min-h-screen flex-col px-6 py-8 sm:px-12">
+    <section class="relative flex min-h-screen flex-col bg-surface px-6 py-8 sm:px-12">
       <div class="flex items-center justify-between lg:hidden">
         <div class="flex items-center gap-2.5">
           <BrandMark :size="30" />
@@ -157,7 +160,6 @@ function forgotPassword() {
             <p class="text-[8px] uppercase tracking-[0.16em] text-ink-400">Care Process Monitoring</p>
           </div>
         </div>
-        <DemoBadge text="演示环境" />
       </div>
 
       <div class="hidden justify-end lg:flex">
@@ -166,7 +168,6 @@ function forgotPassword() {
             <ShieldCheck class="h-3.5 w-3.5 text-ok-500" />
             本地部署 · 数据不出院区
           </span>
-          <DemoBadge text="演示环境" />
         </div>
       </div>
 
@@ -218,7 +219,6 @@ function forgotPassword() {
             </div>
 
             <div class="flex items-center justify-between">
-              <AppCheckbox v-model="remember" label="记住账号">记住账号</AppCheckbox>
               <button
                 type="button"
                 class="text-xs text-brand-600 transition-colors hover:text-brand-700 hover:underline"
@@ -242,27 +242,11 @@ function forgotPassword() {
               <ArrowRight v-if="!loading" class="h-4 w-4" />
             </AppButton>
           </form>
-
-          <div class="mt-6 rounded-md border border-line/80 bg-surface-muted/60 px-3.5 py-3">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-medium text-ink-700">演示登录说明</p>
-              <DemoBadge text="Mock 会话" :icon="false" />
-            </div>
-            <p class="mt-1.5 text-xs leading-5 text-ink-500">
-              演示账号 <code class="rounded-xs bg-surface px-1 py-0.5 font-mono text-[11px] text-brand-700">demo</code>，
-              密码为任意不少于 6 位的字符。当前未接入统一认证，仅建立本地演示会话。
-            </p>
-          </div>
-
-          <p class="mt-6 flex items-center gap-1.5 text-[11px] text-ink-400">
-            <span class="h-1.5 w-1.5 rounded-full bg-ok-500" />
-            前端演示服务运行正常 · 后端接口等待连接
-          </p>
         </div>
       </div>
 
       <p class="text-center text-[11px] text-ink-300">
-        © 2026 护程 CARE PROCESS MONITORING · 演示版本，非生产环境
+        © 2026 护程 CARE PROCESS MONITORING
       </p>
     </section>
   </div>

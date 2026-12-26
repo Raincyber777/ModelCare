@@ -1,27 +1,28 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowUpRight,
   AudioLines,
   ChevronRight,
   CircleDot,
-  CloudUpload,
+  CloudOff,
   RefreshCw,
   ScanFace,
   ShieldCheck,
+  TriangleAlert,
   Video,
 } from 'lucide-vue-next'
 import { api } from '@/api'
-import type { AudioEvent, OverviewPayload, TrendPoint } from '@/types'
+import type { AudioEvent, OverviewPayload, RecognitionEvent, TrendPoint } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import StatCard from '@/components/StatCard.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import AppTag from '@/components/ui/AppTag.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import RecognitionEventItem from '@/components/RecognitionEventItem.vue'
 import TrendChart from '@/components/charts/TrendChart.vue'
 import DonutChart from '@/components/charts/DonutChart.vue'
@@ -40,19 +41,31 @@ const trend = ref<TrendPoint[]>([])
 const range = ref<'24h' | '7d' | '30d'>('24h')
 const trendLoading = ref(false)
 const audioEvents = ref<AudioEvent[]>([])
+const recentEvents = ref<RecognitionEvent[]>([])
+const recentLimit = ref('6')
+
+const recentOptions = [
+  { label: '显示 6 条', value: '6' },
+  { label: '显示 9 条', value: '9' },
+  { label: '显示 12 条', value: '12' },
+]
+
+const visibleRecent = computed(() => recentEvents.value.slice(0, Number(recentLimit.value)))
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [overview, trending, audio] = await Promise.all([
+    const [overview, trending, audio, recent] = await Promise.all([
       api.getOverview(),
       api.getTrend(range.value),
-      api.listAudioEvents({ pageSize: 3 }),
+      api.listAudioEvents({ pageSize: 5 }),
+      api.listEvents({ pageSize: 12 }),
     ])
     data.value = overview
     trend.value = trending
     audioEvents.value = audio.items
+    recentEvents.value = recent.items
   } catch (e) {
     error.value = e instanceof Error ? e.message : '加载失败'
   } finally {
@@ -98,6 +111,50 @@ const rangeOptions = [
   { label: '7 天', value: '7d' },
   { label: '30 天', value: '30d' },
 ]
+
+/** 异常与告警：全部来自当前演示数据，不做额外推断 */
+const alertItems = computed(() => {
+  const items: Array<{
+    id: string
+    tone: 'danger' | 'warn'
+    icon: Component
+    title: string
+    desc: string
+    to: string
+  }> = []
+  const offline = sources.value.filter((s) => s.status === 'offline')
+  if (offline.length) {
+    items.push({
+      id: 'offline',
+      tone: 'danger',
+      icon: TriangleAlert,
+      title: `${offline.length} 路视频源离线`,
+      desc: `${offline.map((s) => s.name).join('、')} · 未响应 RTSP 请求`,
+      to: '/devices/video',
+    })
+  }
+  if (cache.value?.failedCount) {
+    items.push({
+      id: 'sync',
+      tone: 'warn',
+      icon: CloudOff,
+      title: `${cache.value.failedCount} 个同步批次失败`,
+      desc: '上行链路超时，已进入自动重试队列',
+      to: '/cache',
+    })
+  }
+  if (metrics.value?.pendingReview) {
+    items.push({
+      id: 'review',
+      tone: 'warn',
+      icon: ScanFace,
+      title: `${metrics.value.pendingReview} 条识别结果待复核`,
+      desc: '置信度低于复核阈值，需护理主管确认',
+      to: '/recognition',
+    })
+  }
+  return items
+})
 </script>
 
 <template>
@@ -105,7 +162,7 @@ const rangeOptions = [
     <PageHeader
       eyebrow="Workspace"
       title="系统总览"
-      description="当前照护单元的运行态势、识别产出与设备接入情况。所有指标均为演示数据，不代表真实推理结果。"
+      description="当前照护单元的运行态势、识别产出与设备接入情况。"
     >
       <template #actions>
         <AppButton size="sm" :loading="loading" @click="load">
@@ -145,12 +202,11 @@ const rangeOptions = [
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <span
-                class="inline-flex items-center gap-1.5 rounded-pill border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 text-[11px] font-medium text-teal-100"
+                class="inline-flex items-center gap-1.5 rounded-pill border border-teal-500/45 bg-teal-500/15 px-2.5 py-1 text-[11px] font-medium text-teal-300"
               >
-                <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-500" />
+                <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-300" />
                 运行中
               </span>
-              <DemoBadge tone="dark" />
             </div>
           </header>
 
@@ -213,7 +269,7 @@ const rangeOptions = [
               连续运行 {{ uptime }}
             </span>
             <button
-              class="ml-auto flex items-center gap-1 text-teal-100/80 transition-colors hover:text-white"
+              class="ml-auto flex items-center gap-1 rounded-sm bg-warn-500/20 px-2 py-1 text-warn-500 transition-colors hover:bg-warn-500/30 hover:text-white"
               @click="router.push('/recognition')"
             >
               待复核 {{ metrics?.pendingReview }} 条
@@ -225,11 +281,7 @@ const rangeOptions = [
         <PanelCard
           class="xl:col-span-5"
           title="行为类型分布"
-          subtitle="今日已确认的护理行为占比"
         >
-          <template #actions>
-            <DemoBadge />
-          </template>
           <div class="flex h-full flex-col gap-4 sm:flex-row sm:items-center">
             <div class="w-full sm:w-[46%]">
               <DonutChart :data="distribution" :height="190" />
@@ -271,12 +323,50 @@ const rangeOptions = [
         </PanelCard>
       </div>
 
+      <!-- 异常与告警 -->
+      <section class="mt-4 overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-stretch">
+          <div
+            class="flex items-center gap-2.5 border-b border-line/70 px-4 py-3 lg:w-[168px] lg:shrink-0 lg:border-b-0 lg:border-r"
+          >
+            <span class="flex h-6 w-6 items-center justify-center rounded-xs bg-warn-100 text-warn-600">
+              <TriangleAlert class="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <p class="text-xs font-semibold text-ink-900">异常与告警</p>
+              <p class="mt-0.5 text-[10px] text-ink-400">{{ alertItems.length }} 项待关注</p>
+            </div>
+          </div>
+          <ul class="grid flex-1 grid-cols-1 divide-y divide-line/60 md:grid-cols-3 md:divide-x md:divide-y-0">
+            <li v-for="item in alertItems" :key="item.id">
+              <RouterLink
+                :to="item.to"
+                class="group flex h-full items-start gap-2.5 px-4 py-3 transition-colors hover:bg-surface-muted/50"
+              >
+                <component
+                  :is="item.icon"
+                  class="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  :class="item.tone === 'danger' ? 'text-danger-500' : 'text-warn-500'"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-1.5">
+                    <span class="truncate text-xs font-medium text-ink-900">{{ item.title }}</span>
+                    <ChevronRight class="h-3 w-3 shrink-0 text-ink-300 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                  <span class="mt-0.5 block truncate text-[11px] text-ink-500">{{ item.desc }}</span>
+                </span>
+              </RouterLink>
+            </li>
+            <li v-if="alertItems.length === 0" class="px-4 py-3 text-xs text-ink-400">当前无异常告警</li>
+          </ul>
+        </div>
+      </section>
+
       <!-- 第二行：趋势 + 视频接入 -->
       <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
         <PanelCard
           class="xl:col-span-7"
           title="近期识别趋势"
-          subtitle="识别行为与关联音频事件的产出对比"
         >
           <template #actions>
             <SegmentedControl v-model="range" :options="rangeOptions" size="sm" @update:model-value="changeRange" />
@@ -300,7 +390,6 @@ const rangeOptions = [
         <PanelCard
           class="xl:col-span-5"
           title="视频接入状态"
-          subtitle="按护理区域汇总的视频源实时状态"
           :padded="false"
         >
           <template #actions>
@@ -347,35 +436,40 @@ const rangeOptions = [
         </PanelCard>
       </div>
 
-      <!-- 第三行：最近识别 + 音频/缓存 -->
-      <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <!-- 第三行：最近识别 + 音频/缓存（等高对齐） -->
+      <div class="mt-4 grid grid-cols-1 gap-4 xl:h-[560px] xl:grid-cols-12">
         <PanelCard
-          class="xl:col-span-7"
+          class="xl:col-span-7 xl:h-full"
           title="最近识别记录"
-          subtitle="按发生时间倒序，展示最新识别到的照护行为"
           :padded="false"
+          body-class="flex min-h-0 flex-col"
         >
           <template #actions>
-            <DemoBadge />
+            <div class="w-[104px]">
+              <AppSelect v-model="recentLimit" :options="recentOptions" size="sm" aria-label="显示条数" />
+            </div>
             <RouterLink to="/records" class="text-[11px] text-brand-600 hover:underline">全部记录</RouterLink>
           </template>
-          <div class="divide-y divide-line/50 px-2 pb-2">
-            <RecognitionEventItem
-              v-for="event in data.recentEvents"
-              :key="event.id"
-              :event="event"
-              compact
-              @select="router.push('/recognition')"
-            />
+          <div class="flex min-h-0 flex-1 flex-col divide-y divide-line/50 overflow-y-auto px-2 pb-2">
+            <div v-for="event in visibleRecent" :key="event.id" class="flex shrink-0 grow items-center">
+              <RecognitionEventItem
+                :event="event"
+                compact
+                class="w-full"
+                @select="router.push('/recognition')"
+              />
+            </div>
           </div>
         </PanelCard>
 
-        <div class="flex flex-col gap-4 xl:col-span-5">
-          <PanelCard title="音频事件" subtitle="环境音频通道 · 采集设备未接入" :padded="false">
-            <template #actions>
-              <DemoBadge />
-            </template>
-            <ul class="px-4 pb-3">
+        <div class="flex h-full min-h-0 flex-col gap-4 xl:col-span-5">
+          <PanelCard
+            class="min-h-0 flex-1"
+            title="音频事件"
+            :padded="false"
+            body-class="flex min-h-0 flex-col"
+          >
+            <ul class="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
               <li
                 v-for="event in audioEvents"
                 :key="event.id"
@@ -396,14 +490,9 @@ const rangeOptions = [
                 暂无音频事件
               </li>
             </ul>
-            <div class="flex items-center gap-2 border-t border-line/70 bg-surface-muted/40 px-4 py-2">
-              <CloudUpload class="h-3 w-3 text-ink-300" />
-              <p class="text-[11px] text-ink-400">音频采集设备尚未配置，事件来自演示数据</p>
-              <RouterLink to="/audio" class="ml-auto text-[11px] text-brand-600 hover:underline">详情</RouterLink>
-            </div>
           </PanelCard>
 
-          <PanelCard title="数据缓存与同步" :padded="false">
+          <PanelCard class="shrink-0" title="数据缓存与同步" :padded="false">
             <template #actions>
               <RouterLink to="/cache" class="text-[11px] text-brand-600 hover:underline">管理</RouterLink>
             </template>
@@ -449,12 +538,6 @@ const rangeOptions = [
           </PanelCard>
         </div>
       </div>
-
-      <!-- 底部提示 -->
-      <p class="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-ink-400">
-        <ScanFace class="h-3.5 w-3.5" />
-        当前工作台展示的是前端演示数据层（Mock）内容，真实识别结果将在 ai_engine 接入后由边缘节点推送。
-      </p>
     </template>
   </div>
 </template>

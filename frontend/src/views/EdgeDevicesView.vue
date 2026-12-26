@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Cpu, Info, MemoryStick, Plus, RefreshCw, ServerCog, ShieldAlert, Wifi } from 'lucide-vue-next'
+import { Cpu, MemoryStick, Plus, RefreshCw, ServerCog, ShieldAlert, Wifi } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { EdgeDevice } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import DeviceCard from '@/components/DeviceCard.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
@@ -39,7 +38,7 @@ onMounted(load)
 
 function submit() {
   modalOpen.value = false
-  ui.notify('演示环境未注册真实节点', {
+  ui.notify('节点注册暂未开放', {
     description: '边缘节点注册需要设备端上报硬件指纹与算力信息，当前版本仅保留接入流程。',
     tone: 'warn',
   })
@@ -54,7 +53,6 @@ function submit() {
       description="边缘计算节点的运行状态、资源占用与模型部署情况。硬件型号与算力必须来自实际配置，系统不做默认假设。"
     >
       <template #actions>
-        <DemoBadge text="演示节点" />
         <AppButton size="sm" @click="load">
           <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
           刷新状态
@@ -98,13 +96,13 @@ function submit() {
             <span class="tnum text-xl font-semibold text-ink-900">
               {{ summary.latency ?? '—' }}
             </span>
-            <span class="text-[11px] text-ink-400">{{ summary.latency ? 'ms（演示值）' : '未上报' }}</span>
+            <span class="text-[11px] text-ink-400">{{ summary.latency ? 'ms' : '未上报' }}</span>
           </p>
         </div>
       </div>
 
       <!-- 节点卡片 -->
-      <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <DeviceCard v-for="device in devices" :key="device.id" :device="device" />
       </div>
 
@@ -112,7 +110,6 @@ function submit() {
         <PanelCard
           class="xl:col-span-2"
           title="硬件与算力配置"
-          subtitle="以下字段需由设备端上报或由管理员填写，系统不会预填"
         >
           <template #actions>
             <AppTag tone="warn"><ShieldAlert class="h-3 w-3" />尚未配置</AppTag>
@@ -169,7 +166,7 @@ function submit() {
           </ul>
         </PanelCard>
 
-        <PanelCard title="接入说明" subtitle="当前版本仅保留流程">
+        <PanelCard title="接入说明">
           <div class="flex flex-col gap-3">
             <div class="rounded-sm border border-line bg-surface-muted/40 p-3">
               <p class="text-[11px] font-medium text-ink-700">1 · 设备注册</p>
@@ -189,10 +186,6 @@ function submit() {
                 节点按固定周期回传 CPU / 内存 / 加速卡占用与推理延迟。
               </p>
             </div>
-            <p class="flex items-start gap-1.5 rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-              <Info class="mt-0.5 h-3 w-3 shrink-0" />
-              演示版本不会真正注册设备，也不会伪造算力与延迟数据。
-            </p>
           </div>
         </PanelCard>
       </div>

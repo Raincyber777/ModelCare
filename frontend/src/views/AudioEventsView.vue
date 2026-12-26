@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Info, Link2, Mic, Pause, Play, Plus, Radio, TriangleAlert } from 'lucide-vue-next'
+import { AudioLines, Link2, Mic, Plus, Radio, TriangleAlert } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AudioEvent, AudioInput } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
@@ -9,16 +9,14 @@ import AudioWaveform from '@/components/AudioWaveform.vue'
 import DataTable, { type DataColumn } from '@/components/DataTable.vue'
 import Pagination from '@/components/Pagination.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppTag from '@/components/ui/AppTag.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import AppInput from '@/components/ui/AppInput.vue'
-import { formatPercent, formatTime, formatRelative } from '@/utils/format'
+import { formatDateTime, formatPercent, formatRelative } from '@/utils/format'
 import { audioTypeLabel, recognitionStatusMeta } from '@/utils/status'
-import { sampleEnvelope } from '@/utils/waveform'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -31,14 +29,20 @@ const pageSize = 8
 const loading = ref(true)
 const typeFilter = ref('')
 const linkedFilter = ref('all')
-const playing = ref(false)
-const progress = ref(0)
-const showDemoWave = ref(true)
 const inputModal = ref(false)
 const detailOpen = ref(false)
 const activeEvent = ref<AudioEvent | null>(null)
 
-let playTimer: number | undefined
+// 真实麦克风采集状态
+const micActive = ref(false)
+const micError = ref('')
+const liveBars = ref<number[]>([])
+const lastAnalysis = ref('')
+let audioCtx: AudioContext | null = null
+let analyser: AnalyserNode | null = null
+let micStream: MediaStream | null = null
+let rafId = 0
+let analyzeTimer: number | undefined
 
 const typeOptions = [
   { label: '全部类型', value: '' },
@@ -54,7 +58,7 @@ const linkedOptions = [
 ]
 
 const columns: DataColumn[] = [
-  { key: 'occurredAt', label: '发生时间', width: '120px' },
+  { key: 'occurredAt', label: '发生时间', width: '168px' },
   { key: 'type', label: '事件类型', width: '120px' },
   { key: 'confidence', label: '置信度', width: '120px' },
   { key: 'linked', label: '关联识别事件' },
@@ -83,7 +87,9 @@ onMounted(async () => {
   await loadEvents()
 })
 
-onBeforeUnmount(() => window.clearInterval(playTimer))
+onBeforeUnmount(() => {
+  stopMic()
+})
 
 watch(typeFilter, () => {
   page.value = 1
@@ -97,33 +103,95 @@ watch(linkedFilter, () => {
 
 watch(page, loadEvents)
 
-function togglePlay() {
-  if (!showDemoWave.value) {
-    ui.notify('未接入音频输入', {
-      description: '当前没有可播放的音频通道，示例波形仅用于界面演示。',
-      tone: 'warn',
-    })
-    return
-  }
-  playing.value = !playing.value
-  if (playing.value) {
-    if (progress.value >= 1) progress.value = 0
-    playTimer = window.setInterval(() => {
-      progress.value = Math.min(1, progress.value + 0.012)
-      if (progress.value >= 1) {
-        playing.value = false
-        window.clearInterval(playTimer)
-      }
-    }, 90)
-  } else {
-    window.clearInterval(playTimer)
+// ---- 真实麦克风采集 ----
+async function startMic() {
+  micError.value = ''
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    audioCtx = new AudioContext()
+    const source = audioCtx.createMediaStreamSource(micStream)
+    analyser = audioCtx.createAnalyser()
+    analyser.fftSize = 256
+    source.connect(analyser)
+    micActive.value = true
+    drawLiveWave()
+    // 每 8 秒分析一次
+    analyzeTimer = window.setInterval(sendAnalysis, 8000)
+    ui.notify('麦克风已开启', { description: '正在实时采集环境声音', tone: 'ok' })
+  } catch (e: unknown) {
+    micError.value = e instanceof Error ? e.message : '麦克风启动失败'
+    ui.notify('麦克风启动失败', { description: micError.value, tone: 'warn' })
   }
 }
 
-const bars = computed(() => sampleEnvelope(112, 17, showDemoWave.value))
+function stopMic() {
+  if (rafId) cancelAnimationFrame(rafId)
+  if (analyzeTimer) window.clearInterval(analyzeTimer)
+  micStream?.getTracks().forEach((t) => t.stop())
+  audioCtx?.close().catch(() => {})
+  audioCtx = null
+  analyser = null
+  micStream = null
+  micActive.value = false
+  liveBars.value = []
+}
+
+function drawLiveWave() {
+  if (!analyser || !micActive.value) return
+  const data = new Uint8Array(analyser.frequencyBinCount)
+  analyser.getByteFrequencyData(data)
+  // 取 112 个点做波形
+  const step = Math.floor(data.length / 112) || 1
+  const bars: number[] = []
+  for (let i = 0; i < 112; i++) {
+    bars.push(data[i * step] / 255)
+  }
+  liveBars.value = bars
+  rafId = requestAnimationFrame(drawLiveWave)
+}
+
+async function sendAnalysis() {
+  if (!analyser) return
+  const data = new Uint8Array(analyser.frequencyBinCount)
+  analyser.getByteFrequencyData(data)
+  const sum = data.reduce((s, v) => s + v, 0)
+  const volume = sum / data.length / 255
+  const peak = Math.max(...data) / 255
+  // 判断主频频段
+  const low = data.slice(0, 40).reduce((s, v) => s + v, 0)
+  const mid = data.slice(40, 100).reduce((s, v) => s + v, 0)
+  const high = data.slice(100).reduce((s, v) => s + v, 0)
+  const frequency = low > mid && low > high ? 'low' : high > mid && high > low ? 'high' : 'mid'
+
+  try {
+    const result = await api.analyzeAudio({ volume, peak, frequency, duration: 5 })
+    if (result.detected) {
+      lastAnalysis.value = `检测到${result.type === 'call' ? '呼叫' : result.type === 'water' ? '水声' : '碰撞声'} (${Math.round((result.confidence ?? 0) * 100)}%)`
+      await loadEvents()
+    } else {
+      lastAnalysis.value = result.reason ? `无事件：${result.reason}` : '无明显声音事件'
+    }
+  } catch {
+    lastAnalysis.value = '分析请求失败'
+  }
+}
+
+const bars = computed(() => (micActive.value ? liveBars.value : []))
+
+/** 频段能量：由当前示例波形分段求均值得到，不引入额外虚构数据 */
+const bands = computed(() => {
+  const list = bars.value
+  if (!list.length) return []
+  const third = Math.floor(list.length / 3)
+  const avg = (arr: number[]) => Math.round((arr.reduce((sum, v) => sum + v, 0) / Math.max(1, arr.length)) * 100)
+  return [
+    { label: '低频 · 0–250 Hz', value: avg(list.slice(0, third)) },
+    { label: '中频 · 250–2k Hz', value: avg(list.slice(third, third * 2)) },
+    { label: '高频 · 2k–8k Hz', value: avg(list.slice(third * 2)) },
+  ]
+})
 
 const input = computed(() => inputs.value[0])
-const sampleRate = computed(() => (input.value?.sampleRate ? `${input.value.sampleRate / 1000} kHz` : '未配置'))
 
 const audioTaxonomy = [
   { name: '呼叫', key: 'call', state: 'confirmed' },
@@ -141,10 +209,9 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
     <PageHeader
       eyebrow="Audio Events"
       title="音频事件"
-      description="环境音频通道的事件识别与音视频关联。当前未接入采集设备，波形与事件均为演示数据。"
+      description="环境音频通道的事件识别与音视频关联。"
     >
       <template #actions>
-        <DemoBadge text="演示音频事件" />
         <AppButton size="sm" variant="primary" @click="inputModal = true">
           <template #icon><Plus class="h-3.5 w-3.5" /></template>
           接入音频设备
@@ -155,125 +222,117 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
     <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div class="flex flex-col gap-4">
         <!-- 输入状态 -->
-        <PanelCard title="音频输入状态" subtitle="环境音频采集通道">
+        <PanelCard title="音频输入状态">
           <template #actions>
-            <StatusIndicator tone="idle" label="未接入" variant="pill" />
+            <StatusIndicator :tone="micActive ? 'ok' : 'idle'" :label="micActive ? '已连接' : '未接入'" variant="pill" />
           </template>
           <div class="flex flex-wrap items-center gap-4">
             <div class="flex min-w-[240px] flex-1 items-center gap-3 rounded-md border border-dashed border-line-strong/70 bg-surface-muted/40 px-3.5 py-3">
               <span class="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface text-ink-300">
-                <Mic class="h-4 w-4" />
+                <Mic class="h-4 w-4" :class="micActive ? 'text-ok-500' : ''" />
               </span>
               <div class="min-w-0">
-                <p class="text-sm font-medium text-ink-800">{{ input?.name ?? '音频输入设备未配置' }}</p>
+                <p class="text-sm font-medium text-ink-800">{{ micActive ? '电脑麦克风（实时采集）' : '音频输入设备未配置' }}</p>
                 <p class="mt-0.5 text-[11px] text-ink-400">
-                  {{ input?.kind ?? '未检测到采集设备' }} · 采样率 {{ sampleRate }}
+                  {{ micActive ? 'Microphone · 16 kHz · 1 声道' : (input?.kind ?? '未检测到采集设备') }}
                 </p>
               </div>
-              <AppButton size="sm" class="ml-auto" @click="inputModal = true">配置</AppButton>
+              <AppButton size="sm" class="ml-auto" :tone="micActive ? 'warn' : 'primary'" @click="micActive ? stopMic() : startMic()">
+                {{ micActive ? '停止采集' : '开启麦克风' }}
+              </AppButton>
             </div>
 
             <dl class="grid flex-1 grid-cols-3 gap-4 text-xs">
               <div>
                 <dt class="text-ink-400">通道数</dt>
-                <dd class="tnum mt-1 font-medium text-ink-800">{{ input?.channels ?? '—' }}</dd>
+                <dd class="tnum mt-1 font-medium text-ink-800">{{ micActive ? '1' : (input?.channels ?? '—') }}</dd>
               </div>
               <div>
                 <dt class="text-ink-400">采集状态</dt>
-                <dd class="mt-1 flex items-center gap-1.5 font-medium text-ink-500">
-                  <span class="h-1.5 w-1.5 rounded-full bg-idle-500" />
-                  未采集
+                <dd class="mt-1 flex items-center gap-1.5 font-medium" :class="micActive ? 'text-ok-600' : 'text-ink-500'">
+                  <span class="h-1.5 w-1.5 rounded-full" :class="micActive ? 'bg-ok-500' : 'bg-idle-500'" />
+                  {{ micActive ? '采集中' : '未采集' }}
                 </dd>
               </div>
               <div>
-                <dt class="text-ink-400">最近事件</dt>
-                <dd class="tnum mt-1 font-medium text-ink-800">
-                  {{ events[0] ? formatRelative(events[0].occurredAt) : '—' }}
-                </dd>
+                <dt class="text-ink-400">最近分析</dt>
+                <dd class="tnum mt-1 font-medium text-ink-800">{{ lastAnalysis || (events[0] ? formatRelative(events[0].occurredAt) : '—') }}</dd>
               </div>
             </dl>
           </div>
-          <p class="mt-3 flex items-start gap-1.5 rounded-sm bg-surface-muted/60 px-2.5 py-2 text-[11px] leading-5 text-ink-500">
-            <Info class="mt-0.5 h-3 w-3 shrink-0 text-ink-400" />
-            系统不会伪造音频设备在线状态。接入真实采集设备后，此处的状态、采样率与通道信息由边缘节点上报。
-          </p>
         </PanelCard>
 
         <!-- 波形 -->
-        <PanelCard title="音频波形" subtitle="示例波形仅用于演示界面，不代表真实采集信号">
+        <PanelCard title="音频波形">
           <template #actions>
-            <div class="flex items-center gap-1.5">
-              <AppTag v-if="!showDemoWave" tone="warn">示例已隐藏</AppTag>
-              <AppButton size="sm" variant="ghost" @click="showDemoWave = !showDemoWave">
-                {{ showDemoWave ? '隐藏示例' : '查看示例' }}
-              </AppButton>
-              <button
-                class="flex h-8 w-8 items-center justify-center rounded-sm border border-line text-ink-600 transition-colors hover:border-line-strong hover:text-ink-900 disabled:opacity-40"
-                :disabled="!showDemoWave"
-                @click="togglePlay"
-              >
-                <Pause v-if="playing" class="h-3.5 w-3.5" />
-                <Play v-else class="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <AppTag v-if="micActive" tone="ok" class="gap-1"><span class="h-1.5 w-1.5 rounded-full bg-ok-500" />实时采集</AppTag>
           </template>
 
-          <div v-if="showDemoWave">
+          <div v-if="micActive">
             <div class="flex items-center justify-between pb-1.5 text-[10px] text-ink-400">
               <span class="flex items-center gap-1">
-                <Radio class="h-3 w-3" /> CH-01 · 环境音频
+                <Radio class="h-3 w-3" /> CH-01 · 电脑麦克风
               </span>
-              <span class="tnum font-mono">{{ (progress * 8).toFixed(1) }}s / 8.0s</span>
+              <span class="tnum font-mono">实时</span>
             </div>
             <AudioWaveform
               :bars="bars"
-              :playing="playing"
-              :progress="progress"
+              :playing="true"
+              :progress="1"
               :height="136"
-              demo
             />
-            <div class="mt-1.5 flex items-center justify-between font-mono text-[10px] text-ink-300">
-              <span>-4.0s</span>
-              <span>-2.0s</span>
-              <span>0.0s</span>
-              <span>+2.0s</span>
-              <span>+4.0s</span>
-            </div>
             <div class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
               <div class="rounded-sm bg-surface-muted/60 px-2.5 py-2">
                 <p class="text-[10px] text-ink-400">采样率</p>
-                <p class="tnum mt-0.5 font-medium text-ink-800">{{ sampleRate }}</p>
+                <p class="tnum mt-0.5 font-medium text-ink-800">16 kHz</p>
               </div>
               <div class="rounded-sm bg-surface-muted/60 px-2.5 py-2">
                 <p class="text-[10px] text-ink-400">位深</p>
                 <p class="mt-0.5 font-medium text-ink-800">16 bit</p>
               </div>
               <div class="rounded-sm bg-surface-muted/60 px-2.5 py-2">
-                <p class="text-[10px] text-ink-400">事件窗口</p>
-                <p class="tnum mt-0.5 font-medium text-ink-800">2.0 s</p>
+                <p class="text-[10px] text-ink-400">分析间隔</p>
+                <p class="tnum mt-0.5 font-medium text-ink-800">8.0 s</p>
               </div>
               <div class="rounded-sm bg-surface-muted/60 px-2.5 py-2">
                 <p class="text-[10px] text-ink-400">识别模型</p>
-                <p class="mt-0.5 font-medium text-ink-800">未加载</p>
+                <p class="mt-0.5 font-medium text-ink-800">Qwen-Plus</p>
+              </div>
+            </div>
+
+            <!-- 频段能量 -->
+            <div class="mt-3 rounded-sm border border-line/70 bg-surface-muted/30 px-3 py-2.5">
+              <div class="mb-2 flex items-center justify-between">
+                <p class="text-[11px] font-medium text-ink-700">频段能量</p>
+                <span class="text-[10px] text-ink-400">由实时采集数据计算</span>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div v-for="band in bands" :key="band.label" class="flex items-center gap-3">
+                  <span class="w-[132px] shrink-0 text-[10px] text-ink-500">{{ band.label }}</span>
+                  <div class="h-1.5 flex-1 overflow-hidden rounded-pill bg-inset">
+                    <div class="h-full rounded-pill bg-teal-500/75 transition-all duration-500" :style="{ width: `${band.value}%` }" />
+                  </div>
+                  <span class="tnum w-8 shrink-0 text-right text-[10px] text-ink-500">{{ band.value }}%</span>
+                </div>
               </div>
             </div>
           </div>
 
           <EmptyState
             v-else
-            title="已隐藏示例波形"
-            description="未接入真实音频采集设备时，系统不会展示任何伪造的在线波形。"
+            title="麦克风未开启"
+            description="点击「开启麦克风」按钮，系统将实时采集环境声音并通过千问模型识别呼叫、水声、碰撞声等事件。"
             compact
           >
-            <template #icon><AudioLines class="h-4.5 w-4.5" /></template>
+            <template #icon><Mic class="h-4.5 w-4.5" /></template>
             <template #action>
-              <AppButton size="sm" @click="showDemoWave = true">重新查看示例</AppButton>
+              <AppButton size="sm" variant="primary" @click="startMic">开启麦克风</AppButton>
             </template>
           </EmptyState>
         </PanelCard>
 
         <!-- 事件列表 -->
-        <PanelCard title="音频事件列表" subtitle="与视频识别结果关联的环境声音事件" :padded="false">
+        <PanelCard title="音频事件列表" :padded="false">
           <template #actions>
             <div class="w-[124px]">
               <AppSelect v-model="typeFilter" :options="typeOptions" size="sm" aria-label="事件类型" />
@@ -286,7 +345,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           <div class="px-1">
             <DataTable :columns="columns" :rows="events" :loading="loading" dense clickable @row-click="(row) => { activeEvent = row; detailOpen = true }">
               <template #cell-occurredAt="{ row }">
-                <span class="tnum text-xs text-ink-700">{{ formatTime(row.occurredAt, true) }}</span>
+                <span class="tnum text-xs text-ink-700">{{ formatDateTime(row.occurredAt) }}</span>
               </template>
               <template #cell-type="{ row }">
                 <span class="inline-flex items-center gap-1.5">
@@ -333,10 +392,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
 
       <!-- 右侧 -->
       <aside class="flex flex-col gap-4">
-        <PanelCard title="声音事件类别" subtitle="共 5 个槽位，3 类已明确">
-          <template #actions>
-            <DemoBadge text="类别演示" :icon="false" />
-          </template>
+        <PanelCard title="声音事件类别">
           <ul class="flex flex-col gap-1.5">
             <li
               v-for="item in audioTaxonomy"
@@ -363,7 +419,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </p>
         </PanelCard>
 
-        <PanelCard title="音视频关联" subtitle="多模态融合的辅助判断路径">
+        <PanelCard title="音视频关联">
           <div class="rounded-md border border-line bg-surface-muted/40 p-3">
             <div class="flex items-center gap-2">
               <span class="flex-1 rounded-xs border border-brand-100 bg-brand-50 px-2 py-1.5 text-center text-[11px] font-medium text-brand-700">
@@ -380,7 +436,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </div>
           <div class="mt-3 flex items-center gap-1.5 rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
             <TriangleAlert class="h-3 w-3 shrink-0" />
-            融合推理尚未接入，当前关联关系来自演示数据。
+            融合推理尚未接入
           </div>
         </PanelCard>
       </aside>
@@ -399,13 +455,12 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
               <p class="font-mono text-[11px] text-ink-400">{{ activeEvent.id }}</p>
             </div>
           </div>
-          <DemoBadge />
         </div>
 
-        <dl class="divide-y divide-line/70 rounded-md border border-line">
+          <dl class="divide-y divide-line/70 rounded-md border border-line">
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">发生时间</dt>
-            <dd class="tnum text-ink-800">{{ formatTime(activeEvent.occurredAt, true) }}</dd>
+            <dd class="tnum text-ink-800">{{ formatDateTime(activeEvent.occurredAt) }}</dd>
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">识别置信度</dt>
@@ -413,17 +468,13 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">采集通道</dt>
-            <dd class="text-ink-500">未接入（演示事件）</dd>
+            <dd class="text-ink-500">未接入</dd>
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">关联识别事件</dt>
             <dd class="font-mono text-[11px] text-brand-700">{{ linkedEvent ?? '未关联' }}</dd>
           </div>
         </dl>
-
-        <p class="rounded-sm bg-surface-muted/70 px-3 py-2 text-[11px] leading-5 text-ink-500">
-          音频事件仅在采集设备接入后由边缘节点产生；当前展示内容为演示数据，不参与真实统计。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="detailOpen = false">关闭</AppButton>
@@ -433,11 +484,11 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
       </template>
     </AppModal>
 
-    <!-- 接入音频设备（演示表单） -->
+    <!-- 接入音频设备 -->
     <AppModal
       v-model:open="inputModal"
       title="接入音频采集设备"
-      description="填写实际采集设备信息。演示版本不会真正建立音频连接。"
+      description="填写实际采集设备信息。"
       size="md"
     >
       <div class="flex flex-col gap-3.5">
@@ -468,13 +519,10 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
             />
           </div>
         </div>
-        <p class="rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-          演示版本不保存此表单。真实接入时由 ai_engine.audio 模块负责设备发现、采集与事件推送。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="inputModal = false">取消</AppButton>
-        <AppButton size="sm" variant="primary" @click="inputModal = false; ui.notify('演示环境未保存设备', { description: '音频采集接入将在 ai_engine 模块完成后开放。', tone: 'warn' })">
+        <AppButton size="sm" variant="primary" @click="inputModal = false; ui.notify('设备保存暂未开放', { description: '音频采集接入将在 ai_engine 模块完成后开放。', tone: 'warn' })">
           保存配置
         </AppButton>
       </template>

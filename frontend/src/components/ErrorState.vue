@@ -13,7 +13,7 @@ const emit = defineEmits<{ retry: [] }>()
     </div>
     <p class="text-sm font-medium text-ink-900">{{ title ?? '数据加载失败' }}</p>
     <p class="mt-1 max-w-md text-xs leading-5 text-ink-500">
-      {{ description ?? '请确认服务是否可用，或稍后重试。演示模式下请检查 Mock 数据层。' }}
+      {{ description ?? '请确认本地后端服务（/api/v1）是否已启动，或稍后重试。' }}
     </p>
     <AppButton class="mt-4" size="sm" @click="emit('retry')">
       <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>

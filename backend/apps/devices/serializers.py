@@ -13,6 +13,7 @@ class EdgeDeviceSerializer(serializers.ModelSerializer):
     inferenceLatencyMs = serializers.FloatField(source='inference_latency_ms', allow_null=True, required=False)
     modelDeployState = serializers.CharField(source='model_deploy_state', required=False)
     deployedModels = serializers.IntegerField(source='deployed_models', required=False)
+    lastHeartbeatAt = serializers.DateTimeField(source='last_heartbeat_at', allow_null=True, required=False)
 
     class Meta:
         model = EdgeDevice
@@ -33,5 +34,6 @@ class EdgeDeviceSerializer(serializers.ModelSerializer):
             'network',
             'modelDeployState',
             'deployedModels',
+            'lastHeartbeatAt',
             'origin',
         ]

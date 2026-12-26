@@ -4,7 +4,6 @@ import { AudioLines, Maximize2, MonitorPlay, PauseCircle, Radio, TriangleAlert, 
 import type { VideoSource } from '@/types'
 import { deviceStatusMeta } from '@/utils/status'
 import { cn } from '@/utils/cn'
-import DemoBadge from './DemoBadge.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -28,10 +27,10 @@ const channel = computed(() => {
 })
 
 const statusTone = computed(() => {
-  if (props.source.status === 'online') return 'bg-ok-500/16 text-ok-100 border-ok-500/30'
-  if (props.source.status === 'degraded') return 'bg-warn-500/16 text-warn-100 border-warn-500/30'
-  if (props.source.status === 'connecting') return 'bg-brand-500/18 text-brand-100 border-brand-500/30'
-  return 'bg-danger-500/14 text-danger-100 border-danger-500/30'
+  if (props.source.status === 'online') return 'bg-ok-500/25 text-ok-300 border-ok-500/50'
+  if (props.source.status === 'degraded') return 'bg-warn-500/25 text-warn-300 border-warn-500/50'
+  if (props.source.status === 'connecting') return 'bg-brand-500/25 text-brand-300 border-brand-500/50'
+  return 'bg-danger-500/25 text-danger-300 border-danger-500/50'
 })
 
 const dotTone = computed(() => {
@@ -77,23 +76,20 @@ const centerHint = computed(() => {
         "
       />
       <div class="channel-grid pointer-events-none absolute inset-0 opacity-[0.5]" />
-      <div
-        v-if="streaming"
-        class="placeholder-hatch pointer-events-none absolute inset-0 opacity-[0.45]"
-      />
+      <div v-if="streaming" class="placeholder-hatch pointer-events-none absolute inset-0 opacity-[0.45]" />
 
       <!-- 顶部通道信息 -->
       <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
         <div class="min-w-0">
           <p class="truncate text-xs font-medium text-white/95">{{ props.source.name }}</p>
-          <p class="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-shell-dim/80">
-            <span class="font-mono text-shell-dim/60">{{ channel }}</span>
-            <span class="text-white/20">/</span>
+          <p class="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-shell-dim/95">
+            <span class="font-mono text-shell-dim/80">{{ channel }}</span>
+            <span class="text-white/30">/</span>
             {{ props.source.area }}
           </p>
         </div>
         <span
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-xs border px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-sm"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2.5 py-1 text-[10px] font-medium backdrop-blur-sm"
           :class="statusTone"
         >
           <span class="h-1.5 w-1.5 rounded-full" :class="dotTone" />
@@ -106,12 +102,12 @@ const centerHint = computed(() => {
         <span class="flex h-9 w-9 items-center justify-center rounded-sm border border-white/10 bg-white/[0.04]">
           <VideoOff v-if="offline" class="h-4 w-4 text-danger-500/80" />
           <Radio v-else-if="connecting" class="h-4 w-4 animate-pulse text-brand-100/80" />
-          <MonitorPlay v-else class="h-4 w-4 text-shell-dim/80" />
+          <MonitorPlay v-else class="h-4 w-4 text-shell-dim/95" />
         </span>
-        <p class="text-[11px] font-medium text-white/85">{{ centerTitle }}</p>
-        <p class="max-w-[240px] text-[10px] leading-4 text-shell-dim/65">{{ centerHint }}</p>
+        <p class="text-[11px] font-medium text-white/90">{{ centerTitle }}</p>
+        <p class="max-w-[240px] text-[10px] leading-4 text-shell-dim/95">{{ centerHint }}</p>
 
-        <div class="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-shell-dim/55">
+        <div class="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-shell-dim/80">
           <span>{{ props.source.resolution }}</span>
           <span class="text-white/20">·</span>
           <span>配置 {{ props.source.fps }} FPS</span>
@@ -122,12 +118,12 @@ const centerHint = computed(() => {
 
       <!-- 底部标记 -->
       <div class="absolute bottom-2.5 left-3 flex items-center gap-1.5">
-        <span class="rounded-xs bg-black/45 px-1.5 py-0.5 text-[10px] text-white/70 backdrop-blur-sm">
+        <span class="rounded-xs bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
           测试通道 · 未接入 RTSP
         </span>
         <span
           v-if="props.source.status === 'degraded'"
-          class="inline-flex items-center gap-1 rounded-xs border border-warn-500/30 bg-warn-500/15 px-1.5 py-0.5 text-[10px] text-warn-100 backdrop-blur-sm"
+          class="inline-flex items-center gap-1.5 rounded-pill border border-warn-500/50 bg-warn-500/25 px-2.5 py-1 text-[10px] font-medium text-warn-300 backdrop-blur-sm"
         >
           <TriangleAlert class="h-2.5 w-2.5" />
           帧率低于配置
@@ -153,16 +149,13 @@ const centerHint = computed(() => {
     <footer class="flex items-center justify-between gap-2 border-t border-white/[0.07] px-3 py-2">
       <span
         class="inline-flex items-center gap-1 text-[10px]"
-        :class="props.source.recognitionEnabled && streaming ? 'text-teal-100/80' : 'text-shell-dim'"
+        :class="props.source.recognitionEnabled && streaming ? 'text-teal-200' : 'text-shell-dim'"
       >
         <AudioLines v-if="props.source.recognitionEnabled && streaming" class="h-3 w-3" />
         <PauseCircle v-else class="h-3 w-3" />
-        {{ props.source.recognitionEnabled ? (streaming ? '识别任务运行中' : '等待视频流') : '识别已暂停' }}
+        {{ props.source.recognitionEnabled ? (streaming ? '识别任务已启用' : '等待视频流') : '识别已暂停' }}
       </span>
-      <span class="flex items-center gap-1.5 text-[10px] text-shell-dim/70">
-        <span class="font-mono">{{ props.source.resolution }}</span>
-        <DemoBadge tone="dark" :icon="false" />
-      </span>
+      <span class="text-[10px] text-shell-ink/90 font-mono">{{ props.source.resolution }}</span>
     </footer>
   </article>
 </template>

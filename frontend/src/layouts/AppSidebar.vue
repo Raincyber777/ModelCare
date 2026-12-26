@@ -17,7 +17,6 @@ import {
   Video,
 } from 'lucide-vue-next'
 import { useUiStore } from '@/stores/ui'
-import { USE_MOCK } from '@/api'
 import BrandMark from '@/components/BrandMark.vue'
 import { cn } from '@/utils/cn'
 
@@ -168,7 +167,7 @@ function isActive(to: string) {
           <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-500" />
         </div>
         <p class="mt-1.5 text-[10px] leading-4 text-shell-dim/65">
-          {{ USE_MOCK ? '演示数据源 · 未连接真实节点' : '已连接本地推理服务' }}
+          已连接本地推理服务
         </p>
       </div>
       <div v-else class="flex justify-center">

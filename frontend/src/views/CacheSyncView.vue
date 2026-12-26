@@ -3,10 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   AlertTriangle,
   ArrowRightLeft,
-  CloudOff,
   CloudUpload,
   Database,
-  HardDrive,
   RefreshCw,
   RotateCcw,
   Wifi,
@@ -16,7 +14,6 @@ import type { CacheStatus, SyncBatch } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import DataTable, { type DataColumn } from '@/components/DataTable.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -124,10 +121,9 @@ const storageBreakdown = [
     <PageHeader
       eyebrow="Cache & Sync"
       title="数据缓存与续传"
-      description="网络中断期间的本地缓存状态与恢复后的自动补传机制。当前数值来自演示数据层。"
+      description="网络中断期间的本地缓存状态与恢复后的自动补传机制。"
     >
       <template #actions>
-        <DemoBadge text="演示缓存数据" />
         <AppButton size="sm" @click="load">
           <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
           刷新
@@ -158,8 +154,8 @@ const storageBreakdown = [
               class="inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-[11px] font-medium"
               :class="
                 cache.networkState === 'online'
-                  ? 'border-ok-500/35 bg-ok-500/12 text-ok-100'
-                  : 'border-warn-500/35 bg-warn-500/12 text-warn-100'
+                  ? 'border-ok-500/50 bg-ok-500/20 text-ok-300'
+                  : 'border-warn-500/50 bg-warn-500/20 text-warn-300'
               "
             >
               <span
@@ -185,7 +181,7 @@ const storageBreakdown = [
             </div>
             <div>
               <p class="text-[11px] text-shell-dim/70">同步失败</p>
-              <p class="tnum mt-1 text-2xl font-semibold" :class="cache.failedCount ? 'text-warn-100' : 'text-white'">
+              <p class="tnum mt-1 text-2xl font-semibold" :class="cache.failedCount ? 'text-warn-500' : 'text-white'">
                 {{ cache.failedCount }}
               </p>
             </div>
@@ -196,7 +192,7 @@ const storageBreakdown = [
               <span class="text-shell-dim/70">
                 {{ syncing ? '正在补传本地缓存…' : `最近同步 ${cache.lastSyncAt ? formatRelative(cache.lastSyncAt) : '—'}` }}
               </span>
-              <span class="tnum text-shell-dim/60">{{ Math.round(progress) }}%</span>
+              <span class="tnum text-white/80">{{ Math.round(progress) }}%</span>
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-pill bg-white/10">
               <div
@@ -215,18 +211,18 @@ const storageBreakdown = [
                 label="自动续传"
                 @update:model-value="toggleAuto"
               />
-              <span class="text-[11px]" :class="cache.autoResume ? 'text-teal-100/80' : 'text-warn-100/80'">
+              <span class="text-[11px]" :class="cache.autoResume ? 'text-teal-300' : 'text-warn-300'">
                 {{ cache.autoResume ? '已开启' : '已关闭' }}
               </span>
             </div>
-            <div class="flex items-center gap-3 text-[11px] text-shell-dim/60">
+            <div class="flex items-center gap-3 text-[11px] text-white/75">
               <span class="flex items-center gap-1.5"><Wifi class="h-3 w-3" />上行链路正常</span>
               <span class="flex items-center gap-1.5"><ArrowRightLeft class="h-3 w-3" />断点续传已启用</span>
             </div>
           </footer>
         </section>
 
-        <PanelCard class="xl:col-span-4" title="缓存空间" subtitle="本地磁盘占用与保留策略">
+        <PanelCard class="xl:col-span-4" title="缓存空间">
           <template #actions>
             <AppTag tone="neutral">{{ capacityPercent }}% 已用</AppTag>
           </template>
@@ -248,19 +244,14 @@ const storageBreakdown = [
               <span class="tnum text-ink-500">{{ Math.round(capacityPercent * item.value) }}%</span>
             </li>
           </ul>
-          <div class="mt-3 flex items-start gap-1.5 rounded-sm bg-surface-muted/60 px-2.5 py-2 text-[11px] leading-5 text-ink-500">
-            <HardDrive class="mt-0.5 h-3 w-3 shrink-0 text-ink-400" />
-            存储占比为演示数据，真实环境按「识别事件 / 音频事件 / 运行日志」统计。
-          </div>
         </PanelCard>
       </div>
 
-      <!-- 队列 + 失败 + 机制 -->
+      <!-- 队列 + 策略 + 失败 + 机制 -->
       <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div class="flex flex-col gap-4 xl:col-span-8">
         <PanelCard
-          class="xl:col-span-8"
           title="同步批次队列"
-          subtitle="记录按批次打包上传，失败批次会进入退避重试"
           :padded="false"
         >
           <template #actions>
@@ -308,6 +299,24 @@ const storageBreakdown = [
           </div>
         </PanelCard>
 
+        <PanelCard title="同步统计">
+          <dl class="grid grid-cols-3 gap-4 text-center">
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-ink-900">{{ batches.length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">总批次数</p>
+            </div>
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-ok-600">{{ batches.filter(b => b.state === 'uploaded').length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">已上传</p>
+            </div>
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-warn-600">{{ batches.filter(b => b.state === 'failed').length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">失败待重试</p>
+            </div>
+          </dl>
+        </PanelCard>
+        </div>
+
         <div class="flex flex-col gap-4 xl:col-span-4">
           <PanelCard title="同步失败记录" :subtitle="`${failures.length} 个批次待处理`">
             <ul v-if="failures.length" class="flex flex-col gap-2">
@@ -341,7 +350,7 @@ const storageBreakdown = [
             </p>
           </PanelCard>
 
-          <PanelCard title="续传机制" subtitle="断网期间的本地留存策略">
+          <PanelCard title="续传机制">
             <ol class="flex flex-col gap-3">
               <li class="flex gap-2.5">
                 <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-medium text-brand-700">1</span>
@@ -356,10 +365,34 @@ const storageBreakdown = [
                 <p class="text-[11px] leading-5 text-ink-600">服务端以事件编号去重，重复上传不会产生重复记录。</p>
               </li>
             </ol>
-            <div class="mt-3 flex items-center gap-1.5 rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-              <CloudOff class="h-3 w-3 shrink-0" />
-              当前为演示环境，本地缓存与补传未真正执行。
-            </div>
+          </PanelCard>
+
+          <PanelCard title="缓存策略">
+            <template #actions>
+              <AppTag tone="neutral">只读摘要</AppTag>
+            </template>
+            <dl class="divide-y divide-line/70">
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">缓存位置</dt>
+                <dd class="font-mono text-[11px] text-ink-700">edge-node / data/cache</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">容量上限</dt>
+                <dd class="tnum text-[11px] text-ink-700">{{ formatBytes(cache.capacityBytes) }}</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">数据保留</dt>
+                <dd class="text-[11px] text-ink-700">30 天（可在系统设置调整）</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">去重策略</dt>
+                <dd class="text-[11px] text-ink-700">按事件编号去重，重复上传不产生重复记录</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">失败重试</dt>
+                <dd class="text-[11px] text-ink-700">指数退避 · 最多 3 次</dd>
+              </div>
+            </dl>
           </PanelCard>
         </div>
       </div>
