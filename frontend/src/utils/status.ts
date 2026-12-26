@@ -12,6 +12,14 @@ export const deviceStatusMeta: Record<DeviceStatus, StatusMeta> = {
   offline: { label: '离线', tone: 'danger' },
 }
 
+/** 设备状态在暗色面板上的文字亮色（-300 亮色白天/夜间一致），避免状态标签呈灰色难以辨认 */
+export const statusTextClass: Record<DeviceStatus, string> = {
+  online: 'text-ok-300',
+  degraded: 'text-warn-300',
+  connecting: 'text-brand-300',
+  offline: 'text-danger-300',
+}
+
 export const recognitionStatusMeta: Record<RecognitionStatus, StatusMeta> = {
   confirmed: { label: '已确认', tone: 'ok' },
   review: { label: '待复核', tone: 'warn' },

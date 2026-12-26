@@ -1,18 +1,44 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { CalendarRange, Check, ChevronDown } from 'lucide-vue-next'
-import { onClickOutside } from '@vueuse/core'
-import { rangeLabel, rangePresets, toLocalInput, type TimeRange } from '@/utils/timeRange'
+import { ElDatePicker } from 'element-plus'
+import { rangeLabel, rangePresets, type TimeRange } from '@/utils/timeRange'
 import AppButton from './ui/AppButton.vue'
 
 const model = defineModel<TimeRange>({ required: true })
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
-const customFrom = ref('')
-const customTo = ref('')
+const customRange = ref<[Date, Date] | null>(null)
 
-onClickOutside(root, () => (open.value = false))
+// 不使用 onClickOutside，改为手动判断：只有点击 root 外部时才关闭
+function handleClickOutside(e: MouseEvent) {
+  if (!open.value) return
+  if (!root.value) return
+  // el-date-picker 的 popper 是 body 下的 teleport，不在 root 内
+  // 检查点击目标是否在 el-picker 或 el-popper 内
+  const target = e.target as HTMLElement
+  if (target.closest('.el-picker') || target.closest('.el-popper')) return
+  if (!root.value.contains(target)) {
+    open.value = false
+  }
+}
+
+// 用全局 mousedown 监听代替 onClickOutside
+let outsideHandler: ((e: MouseEvent) => void) | null = null
+
+function ensureListener() {
+  if (outsideHandler) return
+  outsideHandler = handleClickOutside
+  document.addEventListener('mousedown', outsideHandler)
+}
+
+function removeListener() {
+  if (outsideHandler) {
+    document.removeEventListener('mousedown', outsideHandler)
+    outsideHandler = null
+  }
+}
 
 const label = computed(() => rangeLabel(model.value))
 
@@ -30,23 +56,29 @@ function choose(preset: (typeof rangePresets)[number]['value']) {
     model.value = { preset, from: new Date(now.getTime() - 30 * 86_400_000).toISOString(), to: now.toISOString() }
   }
   open.value = false
+  removeListener()
 }
 
 function applyCustom() {
-  if (!customFrom.value || !customTo.value) return
+  if (!customRange.value || customRange.value.length < 2) return
   model.value = {
     preset: 'custom',
-    from: new Date(customFrom.value).toISOString(),
-    to: new Date(customTo.value).toISOString(),
+    from: customRange.value[0].toISOString(),
+    to: customRange.value[1].toISOString(),
   }
   open.value = false
+  removeListener()
 }
 
 function openPanel() {
-  customFrom.value = toLocalInput(model.value.from)
-  customTo.value = toLocalInput(model.value.to)
+  customRange.value = [new Date(model.value.from), new Date(model.value.to)]
   open.value = !open.value
+  if (open.value) ensureListener()
+  else removeListener()
 }
+
+import { onBeforeUnmount } from 'vue'
+onBeforeUnmount(() => removeListener())
 </script>
 
 <template>
@@ -64,7 +96,7 @@ function openPanel() {
     <Transition name="slide-fade">
       <div
         v-if="open"
-        class="absolute right-0 top-[calc(100%+6px)] z-30 w-[300px] rounded-md border border-line bg-surface p-3 shadow-lg"
+        class="absolute right-0 top-[calc(100%+6px)] z-30 w-[420px] rounded-md border border-line bg-surface p-3 shadow-lg"
       >
         <p class="eyebrow mb-2">快捷范围</p>
         <div class="grid grid-cols-2 gap-1.5">
@@ -86,18 +118,16 @@ function openPanel() {
 
         <div class="my-3 h-px bg-line/80" />
         <p class="eyebrow mb-2">自定义</p>
-        <div class="flex flex-col gap-1.5">
-          <input
-            v-model="customFrom"
-            type="datetime-local"
-            class="h-8 w-full rounded-xs border border-line bg-surface px-2 text-xs text-ink-700 focus:border-brand-500 focus:outline-none"
-          />
-          <input
-            v-model="customTo"
-            type="datetime-local"
-            class="h-8 w-full rounded-xs border border-line bg-surface px-2 text-xs text-ink-700 focus:border-brand-500 focus:outline-none"
-          />
-        </div>
+        <ElDatePicker
+          v-model="customRange"
+          type="datetimerange"
+          range-separator="至"
+          start-placeholder="开始时间"
+          end-placeholder="结束时间"
+          class="w-full"
+          value-format="Date"
+          format="YYYY-MM-DD HH:mm"
+        />
         <AppButton class="mt-2.5" size="sm" variant="primary" block @click="applyCustom">应用范围</AppButton>
       </div>
     </Transition>

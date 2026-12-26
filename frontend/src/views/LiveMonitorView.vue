@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Maximize2,
+  Minimize2,
   MonitorPlay,
   Pause,
   Play,
@@ -27,7 +28,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import AppTag from '@/components/ui/AppTag.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import { deviceStatusMeta } from '@/utils/status'
+import { deviceStatusMeta, statusTextClass } from '@/utils/status'
 import { formatRelative, formatTime, maskRtsp } from '@/utils/format'
 
 const router = useRouter()
@@ -111,9 +112,15 @@ const visible = computed(() => {
   })
 })
 
-const gridSources = computed(() => visible.value.slice(0, 4))
+const gridSources = computed(() => {
+  if (!selectedId.value) return visible.value.slice(0, 4)
+  // 把选中通道放第一个，其余按排序取
+  const selected = visible.value.find((s) => s.id === selectedId.value)
+  const rest = visible.value.filter((s) => s.id !== selectedId.value)
+  const list = selected ? [selected, ...rest] : rest
+  return list.slice(0, 4)
+})
 const selected = computed(() => sources.value.find((s) => s.id === selectedId.value) ?? null)
-const others = computed(() => filtered.value.filter((s) => s.id !== selectedId.value).slice(0, 4))
 
 const onlineCount = computed(
   () => sources.value.filter((s) => s.status === 'online' || s.status === 'degraded').length,
@@ -137,6 +144,15 @@ function channelOf(id: string) {
 function expand(source: VideoSource) {
   selectedId.value = source.id
   layout.value = 'single'
+}
+
+function goFullscreen() {
+  // 如果已经在主画面模式，切回四宫格；否则切到主画面
+  if (layout.value === 'focus') {
+    layout.value = '2x2'
+  } else {
+    layout.value = 'focus'
+  }
 }
 
 function openEvent(event: RecognitionEvent) {
@@ -191,9 +207,11 @@ function onReviewed(updated: RecognitionEvent) {
             <SegmentedControl v-model="layout" :options="layoutOptions" size="sm" tone="dark" />
             <button
               class="flex h-7 w-7 items-center justify-center rounded-xs border border-white/12 text-white/60 transition-colors hover:border-white/25 hover:text-white"
-              title="全屏查看"
+              :title="layout === 'focus' ? '退出主画面' : '主画面查看'"
+              @click="goFullscreen"
             >
-              <Maximize2 class="h-3.5 w-3.5" />
+              <Minimize2 v-if="layout === 'focus'" class="h-3.5 w-3.5" />
+              <Maximize2 v-else class="h-3.5 w-3.5" />
             </button>
           </div>
         </header>
@@ -224,21 +242,41 @@ function onReviewed(updated: RecognitionEvent) {
 
         <!-- 主画面 + 缩略图 -->
         <div v-else-if="layout === 'focus'" class="flex flex-col gap-2.5">
-          <VideoMonitorCard
-            v-if="selected"
-            :source="selected"
-            selected
-            @select="select"
-            @expand="expand"
-          />
-          <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <div class="mx-auto w-full max-w-[1080px]">
             <VideoMonitorCard
-              v-for="source in others"
-              :key="source.id"
-              :source="source"
+              v-if="selected"
+              :source="selected"
+              selected
               @select="select"
               @expand="expand"
             />
+          </div>
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            <button
+              v-for="source in filtered"
+              :key="source.id"
+              class="flex shrink-0 items-center gap-2 rounded-xs border px-2.5 py-1.5 text-[11px] transition-colors"
+              :class="
+                source.id === selectedId
+                  ? 'border-teal-500/45 bg-teal-500/10 text-teal-100'
+                  : 'border-white/10 bg-white/[0.03] text-shell-dim hover:border-white/25 hover:text-white/90'
+              "
+              @click="select(source)"
+            >
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="
+                  source.status === 'online'
+                    ? 'bg-ok-500'
+                    : source.status === 'degraded'
+                      ? 'bg-warn-500'
+                      : source.status === 'connecting'
+                        ? 'bg-brand-500'
+                        : 'bg-danger-500'
+                "
+              />
+              {{ source.name }}
+            </button>
           </div>
         </div>
 
@@ -311,17 +349,17 @@ function onReviewed(updated: RecognitionEvent) {
                           : 'bg-danger-500'
                   "
                 />
-                <span class="shrink-0 font-mono text-[10px] text-shell-dim/50">{{ channelOf(source.id) }}</span>
+                <span class="shrink-0 font-mono text-[10px] text-shell-dim/75">{{ channelOf(source.id) }}</span>
                 <span
                   class="min-w-0 flex-1 truncate text-[11px]"
-                  :class="source.id === selectedId ? 'font-medium text-white' : 'text-shell-dim/85'"
+                  :class="source.id === selectedId ? 'font-medium text-white' : 'text-shell-ink/90'"
                 >
                   {{ source.name }}
                 </span>
-                <span class="hidden shrink-0 text-[10px] text-shell-dim/60 lg:inline">
+                <span class="hidden shrink-0 text-[10px] lg:inline" :class="statusTextClass[source.status]">
                   {{ deviceStatusMeta[source.status].label }}
                 </span>
-                <span class="shrink-0 font-mono text-[10px] text-shell-dim/40">{{ source.fps }}F</span>
+                <span class="shrink-0 font-mono text-[10px] text-shell-dim/70">{{ source.fps }}F</span>
               </button>
             </li>
           </ul>
@@ -337,9 +375,10 @@ function onReviewed(updated: RecognitionEvent) {
         >
           <template #badge>
             <span
-              class="inline-flex items-center gap-1 rounded-xs border border-teal-500/25 bg-teal-100/60 px-1.5 py-0.5 text-[10px] text-teal-600"
+              class="inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-[10px] font-medium"
+              :class="paused ? 'border-idle-500/30 bg-idle-100 text-ink-500' : 'border-teal-500/35 bg-teal-100/70 text-teal-600'"
             >
-              <span class="h-1 w-1 rounded-full" :class="paused ? 'bg-idle-500' : 'animate-pulse-dot bg-teal-500'" />
+              <span class="h-1.5 w-1.5 rounded-full" :class="paused ? 'bg-idle-500' : 'animate-pulse-dot bg-teal-500'" />
               {{ paused ? '已暂停' : 'LIVE' }}
             </span>
           </template>

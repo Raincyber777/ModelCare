@@ -17,6 +17,10 @@ import {
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import StatusIndicator from '@/components/StatusIndicator.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+
+const accountOpen = ref(false)
+const helpOpen = ref(false)
 
 const route = useRoute()
 const router = useRouter()
@@ -187,13 +191,13 @@ async function signOut() {
               </button>
               <button
                 class="flex w-full items-center gap-2 rounded-xs px-2.5 py-2 text-left text-sm text-ink-700 transition-colors hover:bg-surface-muted"
-                @click="userOpen = false"
+                @click="userOpen = false; accountOpen = true"
               >
                 <UserRound class="h-3.5 w-3.5 text-ink-400" /> 账号信息
               </button>
               <button
                 class="flex w-full items-center gap-2 rounded-xs px-2.5 py-2 text-left text-sm text-ink-700 transition-colors hover:bg-surface-muted"
-                @click="userOpen = false"
+                @click="userOpen = false; helpOpen = true"
               >
                 <LifeBuoy class="h-3.5 w-3.5 text-ink-400" /> 使用帮助
               </button>
@@ -210,5 +214,36 @@ async function signOut() {
         </Transition>
       </div>
     </div>
+
+    <!-- 账号信息弹窗 -->
+    <AppModal :open="accountOpen" title="账号信息" @close="accountOpen = false">
+      <dl class="flex flex-col gap-3 text-sm">
+        <div class="flex justify-between">
+          <dt class="text-ink-500">姓名</dt>
+          <dd class="font-medium text-ink-800">{{ session.user?.name ?? '—' }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-ink-500">账号</dt>
+          <dd class="font-mono text-ink-800">{{ session.user?.account ?? '—' }}</dd>
+        </div>
+        <div class="flex justify-between">
+          <dt class="text-ink-500">角色</dt>
+          <dd class="text-ink-800">{{ session.user?.role ?? '—' }}</dd>
+        </div>
+      </dl>
+    </AppModal>
+
+    <!-- 使用帮助弹窗 -->
+    <AppModal :open="helpOpen" title="使用帮助" @close="helpOpen = false">
+      <div class="flex flex-col gap-3 text-sm text-ink-700">
+        <p><strong class="text-ink-900">快速开始</strong></p>
+        <p>1. 登录后从系统总览查看全院状态</p>
+        <p>2. 实时监控页查看通道画面，点击通道清单切换</p>
+        <p>3. 护理行为识别页对「待复核」事件进行确认/误报标注</p>
+        <p>4. 音频事件页可开启麦克风，系统通过千问模型实时识别声音</p>
+        <p>5. 数据缓存页处理同步失败批次</p>
+        <p class="pt-2 text-ink-500">如需更多帮助，请联系机构管理员。</p>
+      </div>
+    </AppModal>
   </header>
 </template>

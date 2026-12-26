@@ -135,7 +135,9 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
           :class="
             cn(
               'flex items-start gap-2.5 rounded-sm px-2.5 py-2 text-left transition-colors',
-              active === section.key ? 'bg-brand-50 text-brand-800' : 'text-ink-600 hover:bg-surface-muted',
+              active === section.key
+                ? 'bg-brand-100/50 text-ink-900 shadow-[inset_0_0_0_1px_rgb(var(--brand-500)/0.35)]'
+                : 'text-ink-600 hover:bg-surface-muted',
             )
           "
           @click="active = section.key"
@@ -143,14 +145,14 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
           <component
             :is="section.icon"
             class="mt-0.5 h-4 w-4 shrink-0"
-            :class="active === section.key ? 'text-brand-600' : 'text-ink-400'"
+            :class="active === section.key ? 'text-brand-600' : 'text-ink-500'"
           />
           <span class="min-w-0">
             <span class="flex items-center gap-1.5 text-[13px] font-medium">
               {{ section.label }}
               <span v-if="dirty[section.key]" class="h-1 w-1 rounded-full bg-warn-500" />
             </span>
-            <span class="mt-0.5 block text-[10px] text-ink-400">{{ section.desc }}</span>
+            <span class="mt-0.5 block text-[10px] text-ink-500">{{ section.desc }}</span>
           </span>
         </button>
       </nav>
@@ -179,16 +181,16 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
             <!-- 基础 -->
             <div v-if="active === 'basic'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="sm:col-span-2">
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">机构名称</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">机构名称</label>
                 <AppInput v-model="settings.orgName" @input="mark('basic')" />
-                <p class="mt-1 text-[11px] text-ink-400">显示在登录页与导出文件抬头</p>
+                <p class="mt-1 text-[11px] text-ink-500">显示在登录页与导出文件抬头</p>
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">照护单元</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">照护单元</label>
                 <AppInput v-model="settings.campus" @input="mark('basic')" />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">时区</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">时区</label>
                 <AppSelect
                   v-model="settings.timezone"
                   :options="[
@@ -199,7 +201,7 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
                 />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">界面语言</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">界面语言</label>
                 <AppSelect
                   v-model="settings.locale"
                   :options="[{ label: '简体中文', value: 'zh-CN' }]"
@@ -207,7 +209,7 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
                 />
               </div>
               <div>
-                <label class="mb-1.5 block text-xs font-medium text-ink-600">日期格式</label>
+                <label class="mb-1.5 block text-xs font-medium text-ink-700">日期格式</label>
                 <AppSelect
                   v-model="settings.dateFormat"
                   :options="[

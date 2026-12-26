@@ -117,6 +117,17 @@ export const api = {
     return http.get<ApiPage<AudioInput>>('/audio/inputs/').then((r) => r.data.results)
   },
 
+  /** 上传音频特征到后端，调千问判断事件类型 */
+  analyzeAudio(payload: {
+    volume: number
+    peak: number
+    frequency: 'low' | 'mid' | 'high'
+    duration: number
+    inputId?: string
+  }): Promise<{ detected: boolean; type?: string; confidence?: number; reason?: string; eventId?: string }> {
+    return http.post('/audio/analyze/', payload).then((r) => r.data)
+  },
+
   listEdgeDevices(): Promise<EdgeDevice[]> {
     if (USE_MOCK) return mockService.listEdgeDevices()
     return http.get<ApiPage<EdgeDevice>>('/devices/edge/').then((r) => r.data.results)

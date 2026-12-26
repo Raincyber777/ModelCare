@@ -154,8 +154,8 @@ const storageBreakdown = [
               class="inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-[11px] font-medium"
               :class="
                 cache.networkState === 'online'
-                  ? 'border-ok-500/35 bg-ok-500/12 text-ok-100'
-                  : 'border-warn-500/35 bg-warn-500/12 text-warn-100'
+                  ? 'border-ok-500/50 bg-ok-500/20 text-ok-300'
+                  : 'border-warn-500/50 bg-warn-500/20 text-warn-300'
               "
             >
               <span
@@ -181,7 +181,7 @@ const storageBreakdown = [
             </div>
             <div>
               <p class="text-[11px] text-shell-dim/70">同步失败</p>
-              <p class="tnum mt-1 text-2xl font-semibold" :class="cache.failedCount ? 'text-warn-100' : 'text-white'">
+              <p class="tnum mt-1 text-2xl font-semibold" :class="cache.failedCount ? 'text-warn-500' : 'text-white'">
                 {{ cache.failedCount }}
               </p>
             </div>
@@ -192,7 +192,7 @@ const storageBreakdown = [
               <span class="text-shell-dim/70">
                 {{ syncing ? '正在补传本地缓存…' : `最近同步 ${cache.lastSyncAt ? formatRelative(cache.lastSyncAt) : '—'}` }}
               </span>
-              <span class="tnum text-shell-dim/60">{{ Math.round(progress) }}%</span>
+              <span class="tnum text-white/80">{{ Math.round(progress) }}%</span>
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-pill bg-white/10">
               <div
@@ -211,11 +211,11 @@ const storageBreakdown = [
                 label="自动续传"
                 @update:model-value="toggleAuto"
               />
-              <span class="text-[11px]" :class="cache.autoResume ? 'text-teal-100/80' : 'text-warn-100/80'">
+              <span class="text-[11px]" :class="cache.autoResume ? 'text-teal-300' : 'text-warn-300'">
                 {{ cache.autoResume ? '已开启' : '已关闭' }}
               </span>
             </div>
-            <div class="flex items-center gap-3 text-[11px] text-shell-dim/60">
+            <div class="flex items-center gap-3 text-[11px] text-white/75">
               <span class="flex items-center gap-1.5"><Wifi class="h-3 w-3" />上行链路正常</span>
               <span class="flex items-center gap-1.5"><ArrowRightLeft class="h-3 w-3" />断点续传已启用</span>
             </div>
@@ -299,30 +299,19 @@ const storageBreakdown = [
           </div>
         </PanelCard>
 
-        <PanelCard title="缓存策略">
-          <template #actions>
-            <AppTag tone="neutral">只读摘要</AppTag>
-          </template>
-          <dl class="divide-y divide-line/70">
-            <div class="flex items-center justify-between py-2 text-xs">
-              <dt class="text-ink-500">缓存位置</dt>
-              <dd class="font-mono text-[11px] text-ink-700">edge-node / data/cache</dd>
+        <PanelCard title="同步统计">
+          <dl class="grid grid-cols-3 gap-4 text-center">
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-ink-900">{{ batches.length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">总批次数</p>
             </div>
-            <div class="flex items-center justify-between py-2 text-xs">
-              <dt class="text-ink-500">容量上限</dt>
-              <dd class="tnum text-[11px] text-ink-700">{{ formatBytes(cache.capacityBytes) }}</dd>
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-ok-600">{{ batches.filter(b => b.state === 'uploaded').length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">已上传</p>
             </div>
-            <div class="flex items-center justify-between py-2 text-xs">
-              <dt class="text-ink-500">数据保留</dt>
-              <dd class="text-[11px] text-ink-700">30 天（可在系统设置调整）</dd>
-            </div>
-            <div class="flex items-center justify-between py-2 text-xs">
-              <dt class="text-ink-500">去重策略</dt>
-              <dd class="text-[11px] text-ink-700">按事件编号去重，重复上传不产生重复记录</dd>
-            </div>
-            <div class="flex items-center justify-between py-2 text-xs">
-              <dt class="text-ink-500">失败重试</dt>
-              <dd class="text-[11px] text-ink-700">指数退避 · 最多 3 次</dd>
+            <div class="rounded-sm bg-surface-muted/50 px-3 py-3">
+              <p class="tnum text-xl font-semibold text-warn-600">{{ batches.filter(b => b.state === 'failed').length }}</p>
+              <p class="mt-1 text-[11px] text-ink-500">失败待重试</p>
             </div>
           </dl>
         </PanelCard>
@@ -376,6 +365,34 @@ const storageBreakdown = [
                 <p class="text-[11px] leading-5 text-ink-600">服务端以事件编号去重，重复上传不会产生重复记录。</p>
               </li>
             </ol>
+          </PanelCard>
+
+          <PanelCard title="缓存策略">
+            <template #actions>
+              <AppTag tone="neutral">只读摘要</AppTag>
+            </template>
+            <dl class="divide-y divide-line/70">
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">缓存位置</dt>
+                <dd class="font-mono text-[11px] text-ink-700">edge-node / data/cache</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">容量上限</dt>
+                <dd class="tnum text-[11px] text-ink-700">{{ formatBytes(cache.capacityBytes) }}</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">数据保留</dt>
+                <dd class="text-[11px] text-ink-700">30 天（可在系统设置调整）</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">去重策略</dt>
+                <dd class="text-[11px] text-ink-700">按事件编号去重，重复上传不产生重复记录</dd>
+              </div>
+              <div class="flex items-center justify-between py-2 text-xs">
+                <dt class="text-ink-500">失败重试</dt>
+                <dd class="text-[11px] text-ink-700">指数退避 · 最多 3 次</dd>
+              </div>
+            </dl>
           </PanelCard>
         </div>
       </div>

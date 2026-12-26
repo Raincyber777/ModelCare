@@ -164,3 +164,63 @@
 .care-select-popper--dark .el-select-dropdown__item.is-selected.is-hovering {
   background: rgba(62, 142, 128, 0.26);
 }
+
+/* 全局深色主题下的下拉面板覆盖 */
+:root[data-theme='dark'] .el-popper.care-select-popper {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--shell-800));
+  box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.7);
+}
+
+:root[data-theme='dark'] .care-select-popper .el-select-dropdown__item {
+  color: rgba(226, 235, 241, 0.82);
+}
+
+:root[data-theme='dark'] .care-select-popper .el-select-dropdown__item.is-hovering {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+:root[data-theme='dark'] .care-select-popper .el-select-dropdown__item.is-selected {
+  background: rgba(62, 142, 128, 0.18);
+  color: rgb(var(--teal-100));
+}
+
+:root[data-theme='dark'] .care-select-popper .el-select-dropdown__item.is-selected.is-hovering {
+  background: rgba(62, 142, 128, 0.26);
+}
+
+/* el-date-picker 深色面板 */
+:root[data-theme='dark'] .el-popper.is-datetimerange,
+:root[data-theme='dark'] .el-popper.is-date,
+:root[data-theme='dark'] .el-popper.is-daterange {
+  background: rgb(var(--shell-800));
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme='dark'] .el-picker-panel,
+:root[data-theme='dark'] .el-date-picker,
+:root[data-theme='dark'] .el-time-spinner__wrapper {
+  background: rgb(var(--shell-800));
+  color: rgba(226, 235, 241, 0.82);
+}
+
+:root[data-theme='dark'] .el-date-picker__header-label,
+:root[data-theme='dark'] .el-date-table th,
+:root[data-theme='dark'] .el-date-table td span {
+  color: rgba(226, 235, 241, 0.82);
+}
+
+:root[data-theme='dark'] .el-date-table td.current:not(.disabled) span,
+:root[data-theme='dark'] .el-date-table td.today span {
+  color: rgb(var(--teal-100));
+}
+
+:root[data-theme='dark'] .el-time-spinner__item:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme='dark'] .el-picker-panel__footer {
+  background: rgb(var(--shell-800));
+  border-color: rgba(255, 255, 255, 0.08);
+}

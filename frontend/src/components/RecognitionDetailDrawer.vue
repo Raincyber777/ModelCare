@@ -6,7 +6,7 @@ import DetailDrawer from './DetailDrawer.vue'
 import StatusIndicator from './StatusIndicator.vue'
 import AppButton from './ui/AppButton.vue'
 import AppTag from './ui/AppTag.vue'
-import { formatDateTime, formatDuration, formatTime } from '@/utils/format'
+import { formatDateTime, formatDuration } from '@/utils/format'
 import { audioTypeLabel, recognitionStatusMeta } from '@/utils/status'
 import { categoryPalette } from '@/utils/category'
 import { api, USE_MOCK } from '@/api'
@@ -201,7 +201,7 @@ async function review(action: 'confirm' | 'dismiss') {
             <div>
               <p class="text-xs font-medium text-ink-800">{{ audioTypeLabel[audio.type] }}</p>
               <p class="tnum mt-0.5 text-[11px] text-ink-400">
-                {{ formatTime(audio.occurredAt, true) }} · {{ audio.id }}
+                {{ formatDateTime(audio.occurredAt) }} · {{ audio.id }}
               </p>
             </div>
             <span class="tnum text-xs text-teal-600">{{ (audio.confidence * 100).toFixed(0) }}%</span>

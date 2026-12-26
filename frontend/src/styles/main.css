@@ -203,3 +203,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============ 极小字号统一放大 ============ */
+/* 针对 text-[10px] / text-[11px] 任意值类统一提升到 12px，
+   白天与夜间模式保持一致的字号，避免小字在浅色背景上看不清 */
+.text-\[10px\] {
+  font-size: 12px;
+}
+.text-\[11px\] {
+  font-size: 12px;
+}
+

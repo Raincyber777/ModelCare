@@ -32,27 +32,32 @@ export default {
           700: rgb('brand-700'),
           600: rgb('brand-600'),
           500: rgb('brand-500'),
+          300: rgb('brand-300'),
           100: rgb('brand-100'),
           50: rgb('brand-50'),
         },
         teal: {
           600: rgb('teal-600'),
           500: rgb('teal-500'),
+          300: rgb('teal-300'),
           100: rgb('teal-100'),
         },
         ok: {
           600: rgb('ok-600'),
           500: rgb('ok-500'),
+          300: rgb('ok-300'),
           100: rgb('ok-100'),
         },
         warn: {
           600: rgb('warn-600'),
           500: rgb('warn-500'),
+          300: rgb('warn-300'),
           100: rgb('warn-100'),
         },
         danger: {
           600: rgb('danger-600'),
           500: rgb('danger-500'),
+          300: rgb('danger-300'),
           100: rgb('danger-100'),
         },
         idle: {

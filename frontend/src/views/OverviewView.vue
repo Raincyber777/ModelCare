@@ -202,9 +202,9 @@ const alertItems = computed(() => {
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <span
-                class="inline-flex items-center gap-1.5 rounded-pill border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 text-[11px] font-medium text-teal-100"
+                class="inline-flex items-center gap-1.5 rounded-pill border border-teal-500/45 bg-teal-500/15 px-2.5 py-1 text-[11px] font-medium text-teal-300"
               >
-                <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-500" />
+                <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-300" />
                 运行中
               </span>
             </div>
@@ -269,7 +269,7 @@ const alertItems = computed(() => {
               连续运行 {{ uptime }}
             </span>
             <button
-              class="ml-auto flex items-center gap-1 text-teal-100/80 transition-colors hover:text-white"
+              class="ml-auto flex items-center gap-1 rounded-sm bg-warn-500/20 px-2 py-1 text-warn-500 transition-colors hover:bg-warn-500/30 hover:text-white"
               @click="router.push('/recognition')"
             >
               待复核 {{ metrics?.pendingReview }} 条
