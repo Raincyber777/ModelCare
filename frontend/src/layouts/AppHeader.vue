@@ -16,9 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { USE_MOCK } from '@/api'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,8 +63,8 @@ function goSettings() {
   router.push('/settings')
 }
 
-function signOut() {
-  session.signOut()
+async function signOut() {
+  await session.logout()
   userOpen.value = false
   router.push('/login')
 }
@@ -100,7 +98,6 @@ function signOut() {
         <span class="h-3 w-px bg-line" />
         <span class="text-[11px] text-ink-400">推理服务 · 待接入</span>
       </div>
-      <DemoBadge v-if="USE_MOCK" class="hidden md:inline-flex" text="演示模式" />
 
       <div class="mx-1 hidden h-4 w-px bg-line md:block" />
 
@@ -121,7 +118,6 @@ function signOut() {
           >
             <div class="flex items-center justify-between border-b border-line/80 px-3.5 py-2.5">
               <p class="text-sm font-medium text-ink-900">通知与告警</p>
-              <DemoBadge text="演示内容" :icon="false" />
             </div>
             <ul class="max-h-[320px] overflow-y-auto">
               <li
@@ -181,7 +177,6 @@ function signOut() {
             <div class="border-b border-line/80 px-3.5 py-3">
               <p class="text-sm font-medium text-ink-900">{{ session.displayName }}</p>
               <p class="mt-0.5 text-xs text-ink-500">账号：{{ session.user?.account }}</p>
-              <p class="mt-1 text-[11px] text-ink-300">演示会话 · 未接入统一认证</p>
             </div>
             <div class="p-1">
               <button

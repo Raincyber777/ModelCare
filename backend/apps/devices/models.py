@@ -27,6 +27,7 @@ class EdgeDevice(models.Model):
     network = models.CharField(max_length=16, choices=NETWORK_CHOICES, default='disconnected')
     model_deploy_state = models.CharField(max_length=16, choices=DEPLOY_CHOICES, default='none')
     deployed_models = models.PositiveSmallIntegerField(default=0)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True, help_text='最近心跳时间，由节点上报')
     origin = models.CharField(max_length=8, default='live')
     updated_at = models.DateTimeField(auto_now=True)
 

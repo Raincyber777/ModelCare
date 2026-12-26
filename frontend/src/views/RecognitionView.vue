@@ -7,7 +7,6 @@ import {
   Search,
   Settings2,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { BehaviorCategory, RecognitionEvent, VideoSource } from '@/types'
@@ -23,7 +22,6 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppTag from '@/components/ui/AppTag.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import RecognitionDetailDrawer from '@/components/RecognitionDetailDrawer.vue'
 import { formatDuration, formatTime, formatDateTime } from '@/utils/format'
 import { recognitionStatusMeta } from '@/utils/status'
@@ -139,7 +137,7 @@ onMounted(async () => {
   const [cats, srcs] = await Promise.all([api.listCategories(), api.listSources()])
   categories.value = cats
   sources.value = srcs
-  await load()
+  await Promise.all([load(), loadDensity()])
 })
 
 function reset() {
@@ -164,12 +162,44 @@ function onReviewed(updated: RecognitionEvent) {
 
 function configureSlot(category: BehaviorCategory) {
   ui.notify(`「${category.name}」尚未确认`, {
-    description: '演示版本保留 12 个类别槽位，需业务方确认类别定义后再启用。',
+    description: '保留 12 个类别槽位，需业务方确认类别定义后再启用。',
     tone: 'warn',
   })
 }
 
-const configuredCount = computed(() => categories.value.filter((c) => c.state === 'configured').length)
+const configured = computed(() => categories.value.filter((c) => c.state === 'configured'))
+
+/** 今日识别密度：按小时聚合，用于观察照护高峰时段 */
+const dayEvents = ref<RecognitionEvent[]>([])
+const density = computed(() => {
+  const buckets = Array.from({ length: 24 }, () => ({
+    total: 0,
+    parts: [] as { code: string; count: number }[],
+  }))
+  dayEvents.value.forEach((event) => {
+    const hour = new Date(event.startedAt).getHours()
+    const bucket = buckets[hour]
+    bucket.total += 1
+    const part = bucket.parts.find((p) => p.code === event.categoryCode)
+    if (part) part.count += 1
+    else bucket.parts.push({ code: event.categoryCode, count: 1 })
+  })
+  return buckets
+})
+const densityTotal = computed(() => density.value.reduce((sum, bucket) => sum + bucket.total, 0))
+const densityMax = computed(() => Math.max(1, ...density.value.map((bucket) => bucket.total)))
+const hourTicks = [0, 4, 8, 12, 16, 20]
+
+async function loadDensity() {
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const result = await api.listEvents({
+    from: start.toISOString(),
+    to: new Date().toISOString(),
+    pageSize: 200,
+  })
+  dayEvents.value = result.items
+}
 </script>
 
 <template>
@@ -177,10 +207,9 @@ const configuredCount = computed(() => categories.value.filter((c) => c.state ==
     <PageHeader
       eyebrow="Behavior Recognition"
       title="护理行为识别"
-      description="系统识别到的照护行为结果。当前阶段未执行真实推理，列表数据来自前端演示数据层。"
+      description="系统识别到的照护行为结果。"
     >
       <template #actions>
-        <DemoBadge text="演示识别结果" />
         <AppButton size="sm" @click="categoryModal = true">
           <template #icon><Settings2 class="h-3.5 w-3.5" /></template>
           类别配置
@@ -192,7 +221,6 @@ const configuredCount = computed(() => categories.value.filter((c) => c.state ==
     <PanelCard
       class="mt-4"
       title="行为类别"
-      :subtitle="`共 12 个槽位 · 已配置 ${configuredCount} 类（演示），其余待业务确认`"
     >
       <template #actions>
         <AppTag tone="neutral"><Lock class="h-3 w-3" />待配置类别不产生识别结果</AppTag>
@@ -227,9 +255,52 @@ const configuredCount = computed(() => categories.value.filter((c) => c.state ==
             {{ category.name }}
           </p>
           <p class="mt-0.5 text-[10px]" :class="category.state === 'configured' ? 'text-teal-600' : 'text-ink-300'">
-            {{ category.state === 'configured' ? '已配置 · 演示' : '待配置' }}
+            {{ category.state === 'configured' ? '已配置' : '待配置' }}
           </p>
         </button>
+      </div>
+    </PanelCard>
+
+    <!-- 今日识别分布 -->
+    <PanelCard
+      class="mt-4"
+      title="今日识别分布"
+    >
+      <template #actions>
+        <span class="tnum text-[11px] text-ink-500">今日 {{ densityTotal }} 条</span>
+      </template>
+
+      <div class="flex items-end gap-[3px]" style="height: 76px">
+        <div
+          v-for="(bucket, hour) in density"
+          :key="hour"
+          class="group flex h-full flex-1 flex-col justify-end gap-[1px]"
+          :title="`${String(hour).padStart(2, '0')}:00 · ${bucket.total} 条识别事件`"
+        >
+          <div
+            v-for="part in bucket.parts"
+            :key="part.code"
+            class="w-full rounded-[1px] opacity-85 transition-opacity group-hover:opacity-100"
+            :class="categoryPalette(part.code).bar"
+            :style="{ height: `${Math.max(3, (part.count / densityMax) * 100)}%` }"
+          />
+          <div v-if="!bucket.total" class="h-[2px] w-full rounded-[1px] bg-inset" />
+        </div>
+      </div>
+
+      <div class="mt-1.5 flex gap-[3px]">
+        <div v-for="(_, hour) in density" :key="hour" class="flex-1 text-center">
+          <span v-if="hourTicks.includes(hour)" class="font-mono text-[9px] text-ink-300">
+            {{ String(hour).padStart(2, '0') }}
+          </span>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line/70 pt-2.5">
+        <span v-for="category in configured" :key="category.code" class="flex items-center gap-1.5 text-[11px] text-ink-500">
+          <span class="h-1.5 w-1.5 rounded-full" :class="categoryPalette(category.code).bar" />
+          {{ category.name }}
+        </span>
       </div>
     </PanelCard>
 
@@ -353,11 +424,6 @@ const configuredCount = computed(() => categories.value.filter((c) => c.state ==
           <Pagination v-model:page="page" :total="total" :page-size="pageSize" label="条结果" />
         </div>
       </div>
-
-      <p class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-ink-400">
-        <Sparkles class="h-3.5 w-3.5" />
-        识别状态「待复核」表示置信度低于复核阈值，需要护理主管人工确认；该逻辑在真实推理接入后由边缘节点写入。
-      </p>
     </div>
 
     <RecognitionDetailDrawer v-model:open="drawerOpen" :event="activeEvent" @reviewed="onReviewed" />
@@ -383,7 +449,7 @@ const configuredCount = computed(() => categories.value.filter((c) => c.state ==
               <div class="flex items-center gap-2">
                 <p class="text-sm font-medium text-ink-900">{{ category.name }}</p>
                 <AppTag :tone="category.state === 'configured' ? 'teal' : 'neutral'">
-                  {{ category.state === 'configured' ? '已配置 · 演示' : '待配置' }}
+                  {{ category.state === 'configured' ? '已配置' : '待配置' }}
                 </AppTag>
               </div>
               <p class="mt-1 text-[11px] leading-5 text-ink-500">{{ category.description }}</p>

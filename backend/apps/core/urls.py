@@ -1,9 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import auth_views, views
 
 urlpatterns = [
     path('health/', views.health, name='system-health'),
+    path('auth/login/', auth_views.login, name='auth-login'),
+    path('auth/me/', auth_views.me, name='auth-me'),
+    path('auth/logout/', auth_views.logout, name='auth-logout'),
     path('overview/', views.overview, name='system-overview'),
     path('trend/', views.trend, name='system-trend'),
     path('info/', views.system_info, name='system-info'),

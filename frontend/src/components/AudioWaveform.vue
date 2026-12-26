@@ -54,7 +54,7 @@ const active = computed(() => Math.round(props.bars.length * props.progress))
       v-if="props.demo"
       class="pointer-events-none absolute bottom-1.5 right-2 rounded-xs bg-surface/80 px-1.5 py-0.5 text-[10px] text-ink-400 backdrop-blur"
     >
-      示例波形 · 演示数据
+      示例波形
     </div>
   </div>
 </template>

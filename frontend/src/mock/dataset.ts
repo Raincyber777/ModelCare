@@ -292,6 +292,7 @@ export const edgeDevices: EdgeDevice[] = [
     network: 'wired',
     modelDeployState: 'pending',
     deployedModels: 0,
+    lastHeartbeatAt: isoSec(12),
     origin: 'demo',
   },
   {
@@ -311,6 +312,7 @@ export const edgeDevices: EdgeDevice[] = [
     network: 'disconnected',
     modelDeployState: 'none',
     deployedModels: 0,
+    lastHeartbeatAt: null,
     origin: 'demo',
   },
   {
@@ -330,6 +332,7 @@ export const edgeDevices: EdgeDevice[] = [
     network: 'disconnected',
     modelDeployState: 'none',
     deployedModels: 0,
+    lastHeartbeatAt: iso(388),
     origin: 'demo',
   },
 ]

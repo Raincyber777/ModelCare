@@ -4,13 +4,12 @@ import { AudioLines, Check, Clock3, Cpu, FileText, MapPin, X } from 'lucide-vue-
 import type { AudioEvent, RecognitionEvent } from '@/types'
 import DetailDrawer from './DetailDrawer.vue'
 import StatusIndicator from './StatusIndicator.vue'
-import DemoBadge from './DemoBadge.vue'
 import AppButton from './ui/AppButton.vue'
 import AppTag from './ui/AppTag.vue'
 import { formatDateTime, formatDuration, formatTime } from '@/utils/format'
 import { audioTypeLabel, recognitionStatusMeta } from '@/utils/status'
 import { categoryPalette } from '@/utils/category'
-import { api } from '@/api'
+import { api, USE_MOCK } from '@/api'
 import { useUiStore } from '@/stores/ui'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -66,7 +65,9 @@ async function review(action: 'confirm' | 'dismiss') {
     const updated = await api.reviewEvent(props.event.id, action)
     emit('reviewed', updated)
     ui.notify(action === 'confirm' ? '已确认该识别结果' : '已标记为误报', {
-      description: '演示模式：复核状态保存在前端 Mock 数据层，不会写入真实业务库。',
+      description: USE_MOCK
+        ? '复核状态保存在前端 Mock 数据层，不会写入真实业务库。'
+        : '复核结果已写入本地后端数据库，可在识别记录中复查。',
       tone: action === 'confirm' ? 'ok' : 'warn',
     })
     open.value = false
@@ -91,7 +92,6 @@ async function review(action: 'confirm' | 'dismiss') {
     <template v-if="props.event">
       <div class="flex items-center justify-between">
         <StatusIndicator :tone="statusMeta.tone" :label="statusMeta.label" variant="pill" />
-        <DemoBadge />
       </div>
 
       <!-- 置信度概览 -->
@@ -214,10 +214,6 @@ async function review(action: 'confirm' | 'dismiss') {
           该识别结果未关联音频事件。音频采集设备尚未接入，音视频融合判断暂不可用。
         </p>
       </section>
-
-      <p class="rounded-sm bg-surface-muted/70 px-3 py-2 text-[11px] leading-5 text-ink-400">
-        本页展示的是演示数据，非真实 AI 推理结果。复核操作仅更新前端演示状态。
-      </p>
     </template>
 
     <template #footer>

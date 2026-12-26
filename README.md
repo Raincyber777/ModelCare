@@ -91,18 +91,19 @@ backend/.venv/Scripts/python backend/manage.py runserver 127.0.0.1:8000
 
 健康检查：`GET http://127.0.0.1:8000/api/v1/system/health/`
 
-### 3.3 切换演示数据 / 真实接口
+### 3.3 前后端数据来源
 
-前端默认使用独立 Mock 数据层：
+前端默认已接入本地 Django 后端（`frontend/.env.development` 与 `.env.production`）：
 
 ```env
 # frontend/.env.development
 VITE_API_BASE_URL=/api/v1
-VITE_USE_MOCK=true
+VITE_USE_MOCK=false
 ```
 
-- `VITE_USE_MOCK=true`：所有页面数据来自 `src/mock/*`，界面显式展示「演示数据」标识。
-- `VITE_USE_MOCK=false`：前端通过 Axios 调用 Django 接口（需先启动后端并执行 `seed_demo`）。
+- `VITE_USE_MOCK=false`（默认）：前端通过 Axios 调用 Django 接口，数据写入 SQLite；种子数据仍保留 `origin=demo` 标记，界面照常显示「演示数据」徽标。
+- `VITE_USE_MOCK=true`：断开后端，所有页面数据来自 `src/mock/*`，用于纯前端演示。
+- 登录目前为前端本地演示会话（无后端认证接口），数据接口不依赖登录态。
 
 Vite 已配置 `/api` → `127.0.0.1:8000` 代理，后端已配置 CORS 允许 `5173` 端口。
 

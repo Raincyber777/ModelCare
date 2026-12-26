@@ -10,12 +10,11 @@ import {
   ScanFace,
   UploadCloud,
 } from 'lucide-vue-next'
-import { api } from '@/api'
+import { api, USE_MOCK } from '@/api'
 import type { ModelItem } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
 import PanelCard from '@/components/PanelCard.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppModal from '@/components/ui/AppModal.vue'
@@ -61,7 +60,9 @@ async function setLoad(model: ModelItem, action: 'load' | 'unload') {
       })
     } else {
       ui.notify(action === 'load' ? '模型已加载' : '模型已卸载', {
-        description: '演示模式：加载状态保存在前端 Mock 数据层，未在真实设备上执行。',
+        description: USE_MOCK
+          ? '加载状态保存在前端 Mock 数据层，未在真实设备上执行。'
+          : '状态已写入本地后端模型注册表，真实加载指令由边缘节点执行。',
         tone: 'ok',
       })
     }
@@ -98,7 +99,6 @@ function openInfo(model: ModelItem) {
       description="视频与音频识别模型的登记、文件校验与加载状态。当前版本不执行真实推理与训练。"
     >
       <template #actions>
-        <DemoBadge text="演示模型记录" />
         <AppButton size="sm" @click="load">
           <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
           刷新
@@ -134,7 +134,6 @@ function openInfo(model: ModelItem) {
       <div class="mt-4 flex flex-col gap-4">
         <PanelCard
           :title="`视频识别模型 · ${videoModels.length}`"
-          subtitle="用于照护行为、体位与区域存在性等视觉任务"
           :padded="false"
         >
           <template #actions>
@@ -163,7 +162,7 @@ function openInfo(model: ModelItem) {
                   <div class="flex flex-wrap items-center gap-1.5">
                     <p class="text-[13px] font-medium text-ink-900">{{ model.name }}</p>
                     <AppTag mono>{{ model.version }}</AppTag>
-                    <DemoBadge v-if="model.origin === 'demo'" :icon="false" />
+                    <AppTag tone="neutral">精度未测试</AppTag>
                   </div>
                   <p class="mt-1 text-[11px] leading-5 text-ink-500">{{ model.description }}</p>
                 </div>
@@ -233,7 +232,6 @@ function openInfo(model: ModelItem) {
 
         <PanelCard
           :title="`音频识别模型 · ${audioModels.length}`"
-          subtitle="用于环境声音事件与语音关键词识别"
           :padded="false"
         >
           <template #actions>
@@ -260,7 +258,7 @@ function openInfo(model: ModelItem) {
                   <div class="flex flex-wrap items-center gap-1.5">
                     <p class="text-[13px] font-medium text-ink-900">{{ model.name }}</p>
                     <AppTag mono>{{ model.version }}</AppTag>
-                    <DemoBadge v-if="model.origin === 'demo'" :icon="false" />
+                    <AppTag tone="neutral">精度未测试</AppTag>
                   </div>
                   <p class="mt-1 text-[11px] leading-5 text-ink-500">{{ model.description }}</p>
                 </div>
@@ -341,12 +339,12 @@ function openInfo(model: ModelItem) {
             </p>
             <p class="flex items-start gap-2">
               <FileWarning class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn-500" />
-              「区域人员存在性检测」为演示异常态：模型文件缺失，加载会失败，用于验证错误处理流程。
+              「区域人员存在性检测」模型文件缺失，无法加载。
             </p>
           </div>
         </PanelCard>
 
-        <PanelCard title="推理运行时" subtitle="等待边缘节点接入">
+        <PanelCard title="推理运行时">
           <dl class="divide-y divide-line/70">
             <div class="flex justify-between py-2 text-xs">
               <dt class="text-ink-500">运行时</dt>
@@ -365,9 +363,6 @@ function openInfo(model: ModelItem) {
               <dd class="text-warn-600">未绑定加速卡</dd>
             </div>
           </dl>
-          <p class="mt-2 text-[11px] leading-5 text-ink-400">
-            接入真实节点后，此处展示实际运行时版本、设备型号与可用算力。
-          </p>
         </PanelCard>
       </div>
     </template>
@@ -384,7 +379,6 @@ function openInfo(model: ModelItem) {
               variant="pill"
             />
           </div>
-          <DemoBadge />
         </div>
         <p class="text-xs leading-6 text-ink-600">{{ activeModel.description }}</p>
         <dl class="divide-y divide-line/70 rounded-md border border-line">
@@ -410,10 +404,15 @@ function openInfo(model: ModelItem) {
             <dt class="text-ink-500">输入规格</dt>
             <dd class="text-ink-300">待模型提供方确认</dd>
           </div>
+          <div class="flex justify-between px-3 py-2 text-xs">
+            <dt class="text-ink-500">精度指标</dt>
+            <dd class="text-ink-300">未测试 · 暂无数据</dd>
+          </div>
+          <div class="flex justify-between px-3 py-2 text-xs">
+            <dt class="text-ink-500">推理性能</dt>
+            <dd class="text-ink-300">未测试 · 暂无数据</dd>
+          </div>
         </dl>
-        <p class="rounded-sm bg-surface-muted/70 px-3 py-2 text-[11px] leading-5 text-ink-500">
-          模型信息为演示记录。真实接入时，输入尺寸、预处理参数与阈值将由模型清单文件提供。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="infoOpen = false">关闭</AppButton>
@@ -423,7 +422,7 @@ function openInfo(model: ModelItem) {
     <AppModal
       v-model:open="importOpen"
       title="导入识别模型"
-      description="上传模型文件并登记元信息。演示版本不会真正写入模型仓库。"
+      description="上传模型文件并登记元信息。"
       size="md"
     >
       <div class="flex flex-col gap-3.5">
@@ -442,9 +441,6 @@ function openInfo(model: ModelItem) {
             <p class="mt-1 text-[11px] text-ink-700">SHA-256 文件校验</p>
           </div>
         </div>
-        <p class="rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-          演示环境未开放文件上传，接入真实模型仓库后可用。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="importOpen = false">取消</AppButton>
@@ -453,7 +449,7 @@ function openInfo(model: ModelItem) {
           variant="primary"
           @click="
             importOpen = false;
-            ui.notify('演示环境未上传模型文件', {
+            ui.notify('模型文件上传暂未开放', {
               description: '请将真实权重放入 models/ 目录，并通过后端管理接口登记。',
               tone: 'warn',
             })

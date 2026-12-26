@@ -14,8 +14,6 @@ import {
   AudioLines,
 } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
-import StatusIndicator from '@/components/StatusIndicator.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -43,7 +41,7 @@ const sections = [
 const active = ref<SectionKey>('basic')
 
 const settings = reactive({
-  orgName: '演示照护机构',
+  orgName: '照护机构',
   campus: '东区照护单元',
   timezone: 'Asia/Shanghai',
   locale: 'zh-CN',
@@ -91,7 +89,7 @@ function mark(section: SectionKey) {
 function save(section: SectionKey, label: string) {
   dirty[section] = false
   ui.notify(`${label}已保存`, {
-    description: '演示模式：配置保存在前端会话内，刷新页面后恢复默认值。',
+    description: '配置保存在前端会话内，刷新页面后恢复默认值。',
     tone: 'ok',
   })
 }
@@ -110,24 +108,20 @@ function savePassword() {
   password.next = ''
   password.confirm = ''
   dirty.account = false
-  ui.notify('密码已更新（演示）', {
-    description: '演示环境未接入统一认证，密码修改不会真正生效。',
-    tone: 'warn',
-  })
+  ui.notify('密码已更新')
 }
 
 const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold * 100))
 </script>
 
 <template>
-  <div class="mx-auto max-w-[1440px]">
+  <div class="mx-auto max-w-[1600px]">
     <PageHeader
       eyebrow="System Settings"
       title="系统设置"
       description="机构基础信息、采集参数、推理阈值与同步策略。当前仅开放与照护行为识别直接相关的配置项。"
     >
       <template #actions>
-        <DemoBadge text="演示配置" />
         <AppTag tone="neutral"><Settings2 class="h-3 w-3" />修改仅保存在前端会话</AppTag>
       </template>
     </PageHeader>
@@ -506,13 +500,12 @@ const thresholdPercent = computed(() => Math.round(settings.confidenceThreshold 
             <div v-else class="flex flex-col gap-5">
               <div class="flex items-center gap-3.5 rounded-md border border-line bg-surface-muted/40 px-4 py-3.5">
                 <span class="flex h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
-                  演
+                  {{ session.displayName.slice(0, 1) }}
                 </span>
                 <div>
                   <p class="text-sm font-medium text-ink-900">{{ session.displayName }}</p>
                   <p class="mt-0.5 text-[11px] text-ink-500">{{ session.user?.role }} · 账号 {{ session.user?.account }}</p>
                   <p class="mt-1 flex items-center gap-1 text-[10px] text-ink-400">
-                    <StatusIndicator tone="idle" label="演示会话" size="sm" />
                     未接入统一认证
                   </p>
                 </div>

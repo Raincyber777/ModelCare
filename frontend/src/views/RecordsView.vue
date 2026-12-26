@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
-import { Activity, AudioLines, Download, History, List, RefreshCw, Search } from 'lucide-vue-next'
+import { AudioLines, Download, RefreshCw, Search } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { BehaviorCategory, RecognitionEvent, VideoSource } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
@@ -11,7 +11,6 @@ import Pagination from '@/components/Pagination.vue'
 import TimeRangePicker from '@/components/TimeRangePicker.vue'
 import RecognitionDetailDrawer from '@/components/RecognitionDetailDrawer.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -164,12 +163,12 @@ async function exportCsv() {
         e.area,
         recognitionStatusMeta[e.status].label,
         e.modelVersion,
-        e.origin === 'demo' ? '演示数据' : '真实数据',
+        e.origin === 'demo' ? '系统数据' : '真实数据',
       ]),
     ]
     downloadCsv(`护程-识别记录-${rangeLabel(range.value)}.csv`, rows)
     ui.notify('已导出当前筛选结果', {
-      description: `共 ${result.items.length} 条记录，文件包含「数据来源」列用于区分演示数据。`,
+      description: `共 ${result.items.length} 条记录。`,
       tone: 'ok',
     })
   } finally {
@@ -186,7 +185,6 @@ async function exportCsv() {
       description="历史识别事件的可查询、可追溯视图。支持按时间、类别、视频源筛选，并导出为 CSV。"
     >
       <template #actions>
-        <DemoBadge text="演示记录" />
         <AppButton size="sm" @click="load">
           <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
           刷新
@@ -346,12 +344,6 @@ async function exportCsv() {
           </p>
           <Pagination v-if="grouped.length" v-model:page="page" :total="total" :page-size="pageSize" label="条记录" />
         </div>
-      </div>
-
-      <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-ink-400">
-        <span class="flex items-center gap-1.5"><History class="h-3.5 w-3.5" />事件编号全局唯一，可用于追溯原始视频片段</span>
-        <span class="flex items-center gap-1.5"><List class="h-3.5 w-3.5" />导出文件包含数据来源列</span>
-        <span class="flex items-center gap-1.5"><Activity class="h-3.5 w-3.5" />时间轴按发生日期分组</span>
       </div>
     </div>
 

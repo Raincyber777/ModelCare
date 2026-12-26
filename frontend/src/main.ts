@@ -4,7 +4,13 @@ import App from './App.vue'
 import { router } from './router'
 import { useUiStore } from './stores/ui'
 import './styles/tokens.css'
+import 'element-plus/theme-chalk/base.css'
+import 'element-plus/theme-chalk/el-popper.css'
+import 'element-plus/theme-chalk/el-scrollbar.css'
+import 'element-plus/theme-chalk/el-select.css'
+import 'element-plus/theme-chalk/el-select-dropdown.css'
 import './styles/main.css'
+import './styles/element.css'
 
 const app = createApp(App)
 const pinia = createPinia()

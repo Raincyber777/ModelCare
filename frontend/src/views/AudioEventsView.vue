@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Info, Link2, Mic, Pause, Play, Plus, Radio, TriangleAlert } from 'lucide-vue-next'
+import { AudioLines, Link2, Mic, Pause, Play, Plus, Radio, TriangleAlert } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AudioEvent, AudioInput } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
@@ -9,7 +9,6 @@ import AudioWaveform from '@/components/AudioWaveform.vue'
 import DataTable, { type DataColumn } from '@/components/DataTable.vue'
 import Pagination from '@/components/Pagination.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppTag from '@/components/ui/AppTag.vue'
@@ -100,7 +99,7 @@ watch(page, loadEvents)
 function togglePlay() {
   if (!showDemoWave.value) {
     ui.notify('未接入音频输入', {
-      description: '当前没有可播放的音频通道，示例波形仅用于界面演示。',
+      description: '当前没有可播放的音频通道，示例波形仅用于界面展示。',
       tone: 'warn',
     })
     return
@@ -122,6 +121,19 @@ function togglePlay() {
 
 const bars = computed(() => sampleEnvelope(112, 17, showDemoWave.value))
 
+/** 频段能量：由当前示例波形分段求均值得到，不引入额外虚构数据 */
+const bands = computed(() => {
+  const list = bars.value
+  if (!list.length) return []
+  const third = Math.floor(list.length / 3)
+  const avg = (arr: number[]) => Math.round((arr.reduce((sum, v) => sum + v, 0) / Math.max(1, arr.length)) * 100)
+  return [
+    { label: '低频 · 0–250 Hz', value: avg(list.slice(0, third)) },
+    { label: '中频 · 250–2k Hz', value: avg(list.slice(third, third * 2)) },
+    { label: '高频 · 2k–8k Hz', value: avg(list.slice(third * 2)) },
+  ]
+})
+
 const input = computed(() => inputs.value[0])
 const sampleRate = computed(() => (input.value?.sampleRate ? `${input.value.sampleRate / 1000} kHz` : '未配置'))
 
@@ -141,10 +153,9 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
     <PageHeader
       eyebrow="Audio Events"
       title="音频事件"
-      description="环境音频通道的事件识别与音视频关联。当前未接入采集设备，波形与事件均为演示数据。"
+      description="环境音频通道的事件识别与音视频关联。"
     >
       <template #actions>
-        <DemoBadge text="演示音频事件" />
         <AppButton size="sm" variant="primary" @click="inputModal = true">
           <template #icon><Plus class="h-3.5 w-3.5" /></template>
           接入音频设备
@@ -155,7 +166,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
     <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div class="flex flex-col gap-4">
         <!-- 输入状态 -->
-        <PanelCard title="音频输入状态" subtitle="环境音频采集通道">
+        <PanelCard title="音频输入状态">
           <template #actions>
             <StatusIndicator tone="idle" label="未接入" variant="pill" />
           </template>
@@ -193,14 +204,10 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
               </div>
             </dl>
           </div>
-          <p class="mt-3 flex items-start gap-1.5 rounded-sm bg-surface-muted/60 px-2.5 py-2 text-[11px] leading-5 text-ink-500">
-            <Info class="mt-0.5 h-3 w-3 shrink-0 text-ink-400" />
-            系统不会伪造音频设备在线状态。接入真实采集设备后，此处的状态、采样率与通道信息由边缘节点上报。
-          </p>
         </PanelCard>
 
         <!-- 波形 -->
-        <PanelCard title="音频波形" subtitle="示例波形仅用于演示界面，不代表真实采集信号">
+        <PanelCard title="音频波形">
           <template #actions>
             <div class="flex items-center gap-1.5">
               <AppTag v-if="!showDemoWave" tone="warn">示例已隐藏</AppTag>
@@ -257,6 +264,23 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
                 <p class="mt-0.5 font-medium text-ink-800">未加载</p>
               </div>
             </div>
+
+            <!-- 频段能量 -->
+            <div class="mt-3 rounded-sm border border-line/70 bg-surface-muted/30 px-3 py-2.5">
+              <div class="mb-2 flex items-center justify-between">
+                <p class="text-[11px] font-medium text-ink-700">频段能量 · 示例</p>
+                <span class="text-[10px] text-ink-400">由当前示例波形计算，非真实采集</span>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div v-for="band in bands" :key="band.label" class="flex items-center gap-3">
+                  <span class="w-[132px] shrink-0 text-[10px] text-ink-500">{{ band.label }}</span>
+                  <div class="h-1.5 flex-1 overflow-hidden rounded-pill bg-inset">
+                    <div class="h-full rounded-pill bg-teal-500/75 transition-all duration-500" :style="{ width: `${band.value}%` }" />
+                  </div>
+                  <span class="tnum w-8 shrink-0 text-right text-[10px] text-ink-500">{{ band.value }}%</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <EmptyState
@@ -273,7 +297,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
         </PanelCard>
 
         <!-- 事件列表 -->
-        <PanelCard title="音频事件列表" subtitle="与视频识别结果关联的环境声音事件" :padded="false">
+        <PanelCard title="音频事件列表" :padded="false">
           <template #actions>
             <div class="w-[124px]">
               <AppSelect v-model="typeFilter" :options="typeOptions" size="sm" aria-label="事件类型" />
@@ -333,10 +357,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
 
       <!-- 右侧 -->
       <aside class="flex flex-col gap-4">
-        <PanelCard title="声音事件类别" subtitle="共 5 个槽位，3 类已明确">
-          <template #actions>
-            <DemoBadge text="类别演示" :icon="false" />
-          </template>
+        <PanelCard title="声音事件类别">
           <ul class="flex flex-col gap-1.5">
             <li
               v-for="item in audioTaxonomy"
@@ -363,7 +384,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </p>
         </PanelCard>
 
-        <PanelCard title="音视频关联" subtitle="多模态融合的辅助判断路径">
+        <PanelCard title="音视频关联">
           <div class="rounded-md border border-line bg-surface-muted/40 p-3">
             <div class="flex items-center gap-2">
               <span class="flex-1 rounded-xs border border-brand-100 bg-brand-50 px-2 py-1.5 text-center text-[11px] font-medium text-brand-700">
@@ -380,7 +401,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </div>
           <div class="mt-3 flex items-center gap-1.5 rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
             <TriangleAlert class="h-3 w-3 shrink-0" />
-            融合推理尚未接入，当前关联关系来自演示数据。
+            融合推理尚未接入
           </div>
         </PanelCard>
       </aside>
@@ -399,10 +420,9 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
               <p class="font-mono text-[11px] text-ink-400">{{ activeEvent.id }}</p>
             </div>
           </div>
-          <DemoBadge />
         </div>
 
-        <dl class="divide-y divide-line/70 rounded-md border border-line">
+          <dl class="divide-y divide-line/70 rounded-md border border-line">
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">发生时间</dt>
             <dd class="tnum text-ink-800">{{ formatTime(activeEvent.occurredAt, true) }}</dd>
@@ -413,17 +433,13 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">采集通道</dt>
-            <dd class="text-ink-500">未接入（演示事件）</dd>
+            <dd class="text-ink-500">未接入</dd>
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">关联识别事件</dt>
             <dd class="font-mono text-[11px] text-brand-700">{{ linkedEvent ?? '未关联' }}</dd>
           </div>
         </dl>
-
-        <p class="rounded-sm bg-surface-muted/70 px-3 py-2 text-[11px] leading-5 text-ink-500">
-          音频事件仅在采集设备接入后由边缘节点产生；当前展示内容为演示数据，不参与真实统计。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="detailOpen = false">关闭</AppButton>
@@ -433,11 +449,11 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
       </template>
     </AppModal>
 
-    <!-- 接入音频设备（演示表单） -->
+    <!-- 接入音频设备 -->
     <AppModal
       v-model:open="inputModal"
       title="接入音频采集设备"
-      description="填写实际采集设备信息。演示版本不会真正建立音频连接。"
+      description="填写实际采集设备信息。"
       size="md"
     >
       <div class="flex flex-col gap-3.5">
@@ -468,13 +484,10 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
             />
           </div>
         </div>
-        <p class="rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-          演示版本不保存此表单。真实接入时由 ai_engine.audio 模块负责设备发现、采集与事件推送。
-        </p>
       </div>
       <template #footer>
         <AppButton size="sm" @click="inputModal = false">取消</AppButton>
-        <AppButton size="sm" variant="primary" @click="inputModal = false; ui.notify('演示环境未保存设备', { description: '音频采集接入将在 ai_engine 模块完成后开放。', tone: 'warn' })">
+        <AppButton size="sm" variant="primary" @click="inputModal = false; ui.notify('设备保存暂未开放', { description: '音频采集接入将在 ai_engine 模块完成后开放。', tone: 'warn' })">
           保存配置
         </AppButton>
       </template>

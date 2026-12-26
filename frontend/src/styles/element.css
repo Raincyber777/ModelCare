@@ -1,0 +1,166 @@
+/**
+ * Element Plus 局部样式覆写
+ * 只引入 Select 相关组件，并将其视觉改造成护程设计令牌的样式，
+ * 不使用 Element 默认蓝与默认圆角，避免出现“后台模板感”。
+ */
+.care-select {
+  width: 100%;
+}
+
+.care-select .el-select__wrapper {
+  min-height: 36px;
+  padding: 0 30px 0 12px;
+  border-radius: var(--r-sm);
+  background: rgb(var(--surface));
+  box-shadow: inset 0 0 0 1px rgb(var(--line));
+  font-size: 14px;
+  transition: box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.care-select .el-select__wrapper:hover {
+  box-shadow: inset 0 0 0 1px rgb(var(--line-strong));
+}
+
+.care-select .el-select__wrapper.is-focused {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgb(var(--brand-500)), 0 0 0 3px rgb(var(--brand-500) / 0.12);
+}
+
+.care-select .el-select__placeholder {
+  color: rgb(var(--ink-900));
+  font-size: inherit;
+}
+
+.care-select .el-select__placeholder.is-transparent {
+  color: rgb(var(--ink-300));
+}
+
+.care-select .el-select__caret {
+  color: rgb(var(--ink-400));
+  font-size: 12px;
+}
+
+.care-select .el-select__selected-item {
+  line-height: 1.4;
+}
+
+.care-select--sm .el-select__wrapper {
+  min-height: 32px;
+  padding: 0 26px 0 10px;
+  font-size: 13px;
+}
+
+.care-select--invalid .el-select__wrapper {
+  box-shadow: inset 0 0 0 1px rgb(var(--danger-500));
+}
+
+.care-select--invalid .el-select__wrapper.is-focused {
+  box-shadow: inset 0 0 0 1px rgb(var(--danger-500)), 0 0 0 3px rgb(var(--danger-500) / 0.12);
+}
+
+.care-select.is-disabled .el-select__wrapper,
+.care-select .el-select__wrapper.is-disabled {
+  background: rgb(var(--surface-muted));
+  box-shadow: inset 0 0 0 1px rgb(var(--line));
+  cursor: not-allowed;
+}
+
+/* —— 深色工作区变体 —— */
+.care-select--dark .el-select__wrapper {
+  min-height: 28px;
+  padding: 0 24px 0 8px;
+  border-radius: var(--r-xs);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+}
+
+.care-select--dark .el-select__wrapper:hover {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.care-select--dark .el-select__wrapper.is-focused {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(111, 179, 165, 0.6);
+}
+
+.care-select--dark .el-select__placeholder {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.care-select--dark .el-select__caret {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* —— 下拉面板 —— */
+.el-popper.care-select-popper {
+  border: 1px solid rgb(var(--line));
+  border-radius: var(--r-md);
+  background: rgb(var(--surface));
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+}
+
+.el-popper.care-select-popper .el-popper__arrow {
+  display: none;
+}
+
+.care-select-popper .el-select-dropdown__list {
+  padding: 0;
+}
+
+.care-select-popper .el-select-dropdown__item {
+  height: 32px;
+  line-height: 32px;
+  padding: 0 10px;
+  margin: 1px 0;
+  border-radius: var(--r-xs);
+  font-size: 13px;
+  color: rgb(var(--ink-700));
+}
+
+.care-select-popper .el-select-dropdown__item.is-hovering {
+  background: rgb(var(--surface-muted));
+  color: rgb(var(--ink-900));
+}
+
+.care-select-popper .el-select-dropdown__item.is-selected {
+  background: rgb(var(--brand-50));
+  color: rgb(var(--brand-700));
+  font-weight: 500;
+}
+
+.care-select-popper .el-select-dropdown__item.is-selected.is-hovering {
+  background: rgb(var(--brand-100));
+}
+
+.care-select-popper .el-select-dropdown__item.is-disabled {
+  color: rgb(var(--ink-300));
+  cursor: not-allowed;
+}
+
+/* 深色下拉面板 */
+.el-popper.care-select-popper--dark {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--shell-800));
+  box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.7);
+}
+
+.care-select-popper--dark .el-select-dropdown__item {
+  color: rgba(226, 235, 241, 0.82);
+}
+
+.care-select-popper--dark .el-select-dropdown__item.is-hovering {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.care-select-popper--dark .el-select-dropdown__item.is-selected {
+  background: rgba(62, 142, 128, 0.18);
+  color: rgb(var(--teal-100));
+}
+
+.care-select-popper--dark .el-select-dropdown__item.is-selected.is-hovering {
+  background: rgba(62, 142, 128, 0.26);
+}

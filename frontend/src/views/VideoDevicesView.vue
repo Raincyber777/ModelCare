@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
-  CircleCheck,
   Eye,
   EyeOff,
   Pencil,
@@ -12,14 +11,13 @@ import {
   Trash2,
   Video,
 } from 'lucide-vue-next'
-import { api } from '@/api'
+import { api, USE_MOCK } from '@/api'
 import type { VideoSource } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable, { type DataColumn } from '@/components/DataTable.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -181,11 +179,18 @@ async function submit() {
   try {
     if (editing.value) {
       await api.updateSource(editing.value.id, { ...form })
-      ui.notify('视频源已更新', { description: '演示模式：配置保存在前端 Mock 数据层。', tone: 'ok' })
+      ui.notify('视频源已更新', {
+        description: USE_MOCK
+          ? '配置保存在前端 Mock 数据层。'
+          : '配置已写入本地后端，下一次心跳时由边缘节点重新加载。',
+        tone: 'ok',
+      })
     } else {
       await api.createSource({ ...form })
       ui.notify('视频源已创建', {
-        description: '演示模式：新设备会显示为「连接中」，不会真正建立 RTSP 连接。',
+        description: USE_MOCK
+          ? '新设备会显示为「连接中」，不会真正建立 RTSP 连接。'
+          : '设备配置已写入本地后端，RTSP 连接由边缘节点建立。',
         tone: 'ok',
       })
     }
@@ -234,7 +239,6 @@ async function testConnection(source: VideoSource) {
       description="维护接入平台的 RTSP 视频源、护理区域归属与识别开关。RTSP 凭据默认脱敏展示。"
     >
       <template #actions>
-        <DemoBadge text="演示设备" />
         <AppButton size="sm" @click="load">
           <template #icon><RefreshCw class="h-3.5 w-3.5" /></template>
           刷新
@@ -264,7 +268,6 @@ async function testConnection(source: VideoSource) {
       <span class="flex items-center gap-1.5 rounded-sm border border-danger-500/20 bg-danger-100/50 px-2.5 py-1.5 text-xs text-danger-600">
         <span class="h-1.5 w-1.5 rounded-full bg-danger-500" />离线 {{ counts.offline }}
       </span>
-      <span class="ml-auto text-[11px] text-ink-400">连接状态由边缘节点上报，演示数据不会自动刷新</span>
     </div>
 
     <div class="mt-3">
@@ -365,11 +368,6 @@ async function testConnection(source: VideoSource) {
           </template>
         </DataTable>
       </div>
-
-      <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-ink-400">
-        <CircleCheck class="mt-0.5 h-3 w-3 shrink-0" />
-        「测试连接」在演示模式下仅返回模拟结果，不会真正发起 RTSP 握手；真实握手由 ai_engine.video 模块执行。
-      </p>
     </div>
 
     <!-- 新增 / 编辑 -->
@@ -414,10 +412,6 @@ async function testConnection(source: VideoSource) {
       >
         {{ formError }}
       </p>
-      <p class="mt-3 flex items-center gap-1.5 rounded-sm bg-surface-muted/70 px-3 py-2 text-[11px] text-ink-500">
-        <DemoBadge text="演示表单" :icon="false" />
-        新增/编辑仅写入前端演示数据层，刷新浏览器后恢复初始演示数据。
-      </p>
 
       <template #footer>
         <AppButton size="sm" @click="modalOpen = false">取消</AppButton>
@@ -430,7 +424,7 @@ async function testConnection(source: VideoSource) {
     <ConfirmDialog
       v-model:open="deleteOpen"
       title="删除视频源"
-      :description="`确认删除「${deleteTarget?.name ?? ''}」？该操作会移除演示数据中的设备记录，识别事件中的历史来源信息不会改变。`"
+      :description="`确认删除「${deleteTarget?.name ?? ''}」？该操作会移除设备记录，识别事件中的历史来源信息不会改变。`"
       confirm-text="删除"
       @confirm="confirmDelete"
     />

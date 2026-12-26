@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   AudioLines,
-  CircleSlash,
   Clock,
   Eye,
   EyeOff,
@@ -13,7 +12,6 @@ import {
   Play,
   RefreshCw,
   Square,
-  Wifi,
 } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AudioEvent, RecognitionEvent, VideoSource } from '@/types'
@@ -24,8 +22,8 @@ import VideoMonitorCard from '@/components/VideoMonitorCard.vue'
 import RecognitionEventItem from '@/components/RecognitionEventItem.vue'
 import RecognitionDetailDrawer from '@/components/RecognitionDetailDrawer.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import DemoBadge from '@/components/DemoBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import AppTag from '@/components/ui/AppTag.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -131,6 +129,11 @@ function select(source: VideoSource) {
   selectedId.value = source.id
 }
 
+function channelOf(id: string) {
+  const digits = id.replace(/\D/g, '')
+  return `CH-${(digits || '00').padStart(2, '0')}`
+}
+
 function expand(source: VideoSource) {
   selectedId.value = source.id
   layout.value = 'single'
@@ -151,7 +154,7 @@ function onReviewed(updated: RecognitionEvent) {
     <PageHeader
       eyebrow="Real-time Monitoring"
       title="实时监控"
-      description="多路视频统一监测与实时识别事件观察。当前尚未接入 RTSP，画面区域展示的是测试信号占位效果。"
+      description="多路视频统一监测与实时识别事件观察。当前尚未接入 RTSP，画面区域为通道占位，不展示任何模拟视频。"
     >
       <template #actions>
         <div class="hidden items-center gap-2 rounded-sm border border-line bg-surface px-2.5 py-1.5 sm:flex">
@@ -170,7 +173,7 @@ function onReviewed(updated: RecognitionEvent) {
 
     <div v-else class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
       <!-- 监控工作区 -->
-      <section class="overflow-hidden rounded-xl bg-shell-900 p-3 shadow-[0_26px_60px_-46px_rgba(8,26,42,0.85)]">
+      <section class="flex flex-col overflow-hidden rounded-xl bg-shell-900 p-3 shadow-[0_26px_60px_-46px_rgba(8,26,42,0.85)]">
         <header class="flex flex-wrap items-center justify-between gap-3 px-1.5 pb-3 pt-1">
           <div class="flex items-center gap-3">
             <span class="flex items-center gap-1.5 text-xs font-medium text-white/90">
@@ -180,23 +183,15 @@ function onReviewed(updated: RecognitionEvent) {
             <span class="tnum rounded-xs border border-white/10 bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-shell-dim">
               {{ onlineCount }} / {{ sources.length }} 路在线
             </span>
-            <div class="relative">
-              <select
-                v-model="area"
-                class="h-7 appearance-none rounded-xs border border-white/12 bg-white/[0.06] pl-2 pr-6 text-[11px] text-white/85 outline-none transition-colors hover:border-white/25"
-              >
-                <option v-for="item in areas" :key="item.value" :value="item.value" class="text-ink-900">
-                  {{ item.label }}
-                </option>
-              </select>
-              <span class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[8px] text-white/50">▼</span>
+            <div class="w-[128px]">
+              <AppSelect v-model="area" :options="areas" size="sm" tone="dark" aria-label="护理区域" />
             </div>
           </div>
           <div class="flex items-center gap-2">
             <SegmentedControl v-model="layout" :options="layoutOptions" size="sm" tone="dark" />
             <button
               class="flex h-7 w-7 items-center justify-center rounded-xs border border-white/12 text-white/60 transition-colors hover:border-white/25 hover:text-white"
-              title="全屏查看（演示）"
+              title="全屏查看"
             >
               <Maximize2 class="h-3.5 w-3.5" />
             </button>
@@ -287,25 +282,56 @@ function onReviewed(updated: RecognitionEvent) {
           </div>
         </div>
 
-        <footer class="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1.5 pb-0.5 pt-3 text-[10px] text-shell-dim/60">
-          <span class="flex items-center gap-1.5">
-            <Wifi class="h-3 w-3" /> 推理服务：未接入（等待 ai_engine）
-          </span>
-          <span class="flex items-center gap-1.5">
-            <CircleSlash class="h-3 w-3" /> 画面为测试信号，非真实视频流
-          </span>
-          <span class="ml-auto flex items-center gap-1.5">
-            <span class="h-1 w-1 rounded-full bg-teal-500" />
-            事件流：{{ paused ? '已暂停' : '演示推送中' }}
-          </span>
-        </footer>
+        <!-- 通道清单：填满工作区剩余高度 -->
+        <div class="mt-3 flex min-h-[132px] flex-1 flex-col overflow-hidden rounded-md border border-white/[0.07] bg-white/[0.02]">
+          <div class="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-3 py-1.5">
+            <span class="flex items-center gap-1.5 text-[10px] font-medium text-white/70">
+              <MonitorPlay class="h-3 w-3 text-teal-500/80" />
+              通道清单
+            </span>
+            <span class="text-[10px] text-shell-dim/50">{{ visible.length }} 路 · 点击切换当前画面</span>
+          </div>
+          <ul class="grid min-h-0 flex-1 grid-cols-1 gap-x-3 overflow-y-auto px-1.5 py-1 md:grid-cols-2">
+            <li v-for="source in visible" :key="source.id">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-xs px-2 py-1.5 text-left transition-colors"
+                :class="source.id === selectedId ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'"
+                @click="select(source)"
+              >
+                <span
+                  class="h-1.5 w-1.5 shrink-0 rounded-full"
+                  :class="
+                    source.status === 'online'
+                      ? 'bg-ok-500'
+                      : source.status === 'degraded'
+                        ? 'bg-warn-500'
+                        : source.status === 'connecting'
+                          ? 'bg-brand-500'
+                          : 'bg-danger-500'
+                  "
+                />
+                <span class="shrink-0 font-mono text-[10px] text-shell-dim/50">{{ channelOf(source.id) }}</span>
+                <span
+                  class="min-w-0 flex-1 truncate text-[11px]"
+                  :class="source.id === selectedId ? 'font-medium text-white' : 'text-shell-dim/85'"
+                >
+                  {{ source.name }}
+                </span>
+                <span class="hidden shrink-0 text-[10px] text-shell-dim/60 lg:inline">
+                  {{ deviceStatusMeta[source.status].label }}
+                </span>
+                <span class="shrink-0 font-mono text-[10px] text-shell-dim/40">{{ source.fps }}F</span>
+              </button>
+            </li>
+          </ul>
+        </div>
       </section>
 
       <!-- 右侧事件栏 -->
       <aside class="flex flex-col gap-4">
         <PanelCard
           title="实时识别事件"
-          subtitle="演示事件流 · 约 7 秒推送一次"
           :padded="false"
           class="min-h-[380px]"
         >
@@ -347,7 +373,7 @@ function onReviewed(updated: RecognitionEvent) {
         </PanelCard>
 
         <!-- 当前画面信息 -->
-        <PanelCard v-if="selected" title="画面信息" :subtitle="selected.name">
+        <PanelCard v-if="selected" title="画面信息">
           <template #actions>
             <StatusIndicator
               :tone="deviceStatusMeta[selected.status].tone"
@@ -389,14 +415,12 @@ function onReviewed(updated: RecognitionEvent) {
               <dd class="mt-1 break-all rounded-xs bg-surface-muted/70 px-2 py-1.5 font-mono text-[10px] leading-4 text-ink-500">
                 {{ showRtsp ? selected.rtsp : maskRtsp(selected.rtsp) }}
               </dd>
-              <p class="mt-1 text-[10px] text-ink-400">凭据默认脱敏，展示内容为演示配置。</p>
             </div>
           </dl>
           <div class="mt-2 flex items-center gap-2 border-t border-line/70 pt-3">
             <AppTag :tone="selected.recognitionEnabled ? 'teal' : 'neutral'">
               {{ selected.recognitionEnabled ? '识别已启用' : '识别未启用' }}
             </AppTag>
-            <DemoBadge />
             <AppButton size="sm" variant="ghost" class="ml-auto" @click="router.push('/devices/video')">
               设备配置
             </AppButton>

@@ -7,6 +7,7 @@ export default {
     extend: {
       colors: {
         canvas: rgb('canvas'),
+        inset: rgb('inset'),
         surface: {
           DEFAULT: rgb('surface'),
           muted: rgb('surface-muted'),

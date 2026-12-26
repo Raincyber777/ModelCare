@@ -14,10 +14,10 @@ from apps.recognition.models import BehaviorCategory, ModelRegistry, Recognition
 from apps.video.models import VideoSource
 
 CATEGORIES = [
-    ('assist_feeding', 1, '协助进食', 'configured', '演示配置：识别进餐过程中的喂食、递送餐具等动作。'),
-    ('assist_drinking', 2, '协助饮水', 'configured', '演示配置：与「水声」音频事件联动判断饮水行为。'),
-    ('reposition', 3, '体位调整', 'configured', '演示配置：翻身、坐起、移位等体位变换动作。'),
-    ('call_response', 4, '呼叫响应', 'configured', '演示配置：与「呼叫」音频事件关联的响应行为。'),
+    ('assist_feeding', 1, '协助进食', 'configured', '识别进餐过程中的喂食、递送餐具等动作。'),
+    ('assist_drinking', 2, '协助饮水', 'configured', '与「水声」音频事件联动判断饮水行为。'),
+    ('reposition', 3, '体位调整', 'configured', '翻身、坐起、移位等体位变换动作。'),
+    ('call_response', 4, '呼叫响应', 'configured', '与「呼叫」音频事件关联的响应行为。'),
 ] + [
     (f'slot-{i:02d}', i, f'类别 {i:02d}', 'unconfigured', '该类别尚未确认，保留槽位等待业务方配置。')
     for i in range(5, 13)
@@ -60,6 +60,24 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         now = timezone.now()
 
+        # 演示登录账号：admin / demo
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        admin, _ = User.objects.update_or_create(
+            username='admin',
+            defaults={'is_staff': True, 'is_superuser': True, 'first_name': '系统管理员'},
+        )
+        admin.set_password('admin123')
+        admin.save()
+        demo, _ = User.objects.update_or_create(
+            username='demo',
+            defaults={'is_staff': False, 'first_name': '护理主管'},
+        )
+        demo.set_password('demo123')
+        demo.save()
+        User.objects.filter(username__in=['admin', 'demo']).update(is_active=True)
+
         for code, index, name, state, desc in CATEGORIES:
             BehaviorCategory.objects.update_or_create(
                 code=code,
@@ -80,7 +98,7 @@ class Command(BaseCommand):
                     'latency_ms': 120 if status in ('online', 'degraded') else None,
                     'last_connected_at': now - timedelta(seconds=30) if status != 'offline' else now - timedelta(hours=3),
                     'origin': 'demo',
-                    'note': '演示数据：未执行真实 RTSP 握手',
+                    'note': '未执行真实 RTSP 握手',
                 },
             )
             sources.append(source)
@@ -96,6 +114,7 @@ class Command(BaseCommand):
                 'inference_latency_ms': 132,
                 'network': 'wired',
                 'model_deploy_state': 'pending',
+                'last_heartbeat_at': now - timedelta(seconds=12),
                 'origin': 'demo',
             },
         )
@@ -107,6 +126,7 @@ class Command(BaseCommand):
                 'status': 'provisioning',
                 'network': 'disconnected',
                 'model_deploy_state': 'none',
+                'last_heartbeat_at': None,
                 'origin': 'demo',
             },
         )
@@ -118,11 +138,11 @@ class Command(BaseCommand):
 
         ModelRegistry.objects.all().delete()
         for kind, name, version, fmt, file_state, load_state, size, enabled, desc in [
-            ('video', '照护行为识别 · 基础模型', 'v0.9.2-demo', 'ONNX', 'verified', 'loaded', 46.8, True, '演示模型记录，未执行真实推理。'),
-            ('video', '体位与移位辅助检测', 'v0.4.0-demo', 'PyTorch', 'verified', 'unloaded', 112.3, False, '等待在边缘节点完成部署后启用。'),
-            ('video', '区域人员存在性检测', 'v0.2.1-demo', 'ONNX', 'missing', 'failed', None, False, '演示异常态：模型文件缺失。'),
-            ('audio', '环境声音事件识别', 'v0.6.1-demo', 'ONNX', 'verified', 'loaded', 18.4, True, '覆盖呼叫、水声、碰撞声三类事件。'),
-            ('audio', '呼叫语音关键词', 'v0.3.3-demo', 'ONNX', 'verified', 'unloaded', 9.2, False, '音频输入接入后方可启用。'),
+            ('video', '照护行为识别 · 基础模型', 'v0.9.2', 'ONNX', 'verified', 'loaded', 46.8, True, '照护行为识别基础模型。'),
+            ('video', '体位与移位辅助检测', 'v0.4.0', 'PyTorch', 'verified', 'unloaded', 112.3, False, '等待在边缘节点完成部署后启用。'),
+            ('video', '区域人员存在性检测', 'v0.2.1', 'ONNX', 'missing', 'failed', None, False, '模型文件缺失，无法加载。'),
+            ('audio', '环境声音事件识别', 'v0.6.1', 'ONNX', 'verified', 'loaded', 18.4, True, '覆盖呼叫、水声、碰撞声三类事件。'),
+            ('audio', '呼叫语音关键词', 'v0.3.3', 'ONNX', 'verified', 'unloaded', 9.2, False, '音频输入接入后方可启用。'),
         ]:
             ModelRegistry.objects.create(
                 kind=kind,
@@ -150,7 +170,7 @@ class Command(BaseCommand):
                 duration_sec=duration,
                 source=sources[source_idx],
                 status=status,
-                model_version='care-vision v0.9.2（演示）',
+                model_version='care-vision v0.9.2',
                 origin='demo',
             )
             if audio_type:

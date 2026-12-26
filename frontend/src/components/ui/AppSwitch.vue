@@ -27,9 +27,11 @@ const dims = {
     :disabled="props.disabled"
     :class="
       cn(
-        'relative inline-flex shrink-0 items-center rounded-pill border transition-colors duration-200 ease-out disabled:opacity-45',
+        'relative inline-flex shrink-0 items-center rounded-pill border transition-colors duration-200 ease-out',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/35 focus-visible:ring-offset-1',
+        'disabled:cursor-not-allowed disabled:opacity-45',
         dims[props.size].track,
-        model ? 'border-brand-700 bg-brand-700' : 'border-line-strong bg-inset',
+        model ? 'border-brand-700 bg-brand-700' : 'border-line-strong bg-line-strong/70',
       )
     "
     @click="model = !model"
@@ -37,7 +39,7 @@ const dims = {
     <span
       :class="
         cn(
-          'pointer-events-none inline-block transform rounded-full bg-white shadow-xs transition-transform duration-200 ease-out',
+          'pointer-events-none inline-block transform rounded-full bg-white shadow-[0_1px_2px_rgba(14,36,54,0.28)] transition-transform duration-200 ease-out',
           dims[props.size].thumb,
           model ? dims[props.size].shift : 'translate-x-0.5',
         )
