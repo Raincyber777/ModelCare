@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, AudioLines, Cpu, Lock, ShieldCheck, User, WifiOff } from 'lucide-vue-next'
+import { ArrowRight, AudioLines, Cpu, Lock, User, WifiOff } from 'lucide-vue-next'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import BrandMark from '@/components/BrandMark.vue'
@@ -159,15 +159,6 @@ function forgotPassword() {
             <p class="font-serif text-lg font-semibold leading-5 tracking-[0.18em] text-ink-900">护程</p>
             <p class="text-[8px] uppercase tracking-[0.16em] text-ink-400">Care Process Monitoring</p>
           </div>
-        </div>
-      </div>
-
-      <div class="hidden justify-end lg:flex">
-        <div class="flex items-center gap-2">
-          <span class="flex items-center gap-1.5 text-[11px] text-ink-400">
-            <ShieldCheck class="h-3.5 w-3.5 text-ok-500" />
-            本地部署 · 数据不出院区
-          </span>
         </div>
       </div>
 

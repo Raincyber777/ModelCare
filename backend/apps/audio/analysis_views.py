@@ -147,10 +147,18 @@ def analyze_audio(request):
         origin='live',
     )
 
+    # 音视频融合：窗口内命中配对行为（如水声 × 协助饮水）则关联并提升可信度
+    try:
+        from apps.core.fusion import link_audio_event
+        link_audio_event(event)
+    except Exception:
+        logger.warning('音视频融合失败', exc_info=True)
+
     return Response({
         'detected': True,
         'type': event_type,
-        'confidence': confidence,
+        'confidence': event.confidence,
         'reason': reason,
         'eventId': str(event.id),
+        'linkedRecognitionId': str(event.linked_event_id) if event.linked_event_id else None,
     }, status=status.HTTP_201_CREATED)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   AudioLines,
@@ -17,11 +17,22 @@ import {
   Video,
 } from 'lucide-vue-next'
 import { useUiStore } from '@/stores/ui'
+import { api } from '@/api'
 import BrandMark from '@/components/BrandMark.vue'
 import { cn } from '@/utils/cn'
 
 const ui = useUiStore()
 const route = useRoute()
+
+// 推理后端真实状态（后端按 DASHSCOPE_API_KEY 是否配置判定），失败时保持未接入文案
+const inferenceConnected = ref(false)
+onMounted(async () => {
+  try {
+    inferenceConnected.value = (await api.getSystemInfo()).inferenceConnected
+  } catch {
+    /* 离线时保持未接入文案 */
+  }
+})
 
 const groups = [
   {
@@ -167,7 +178,7 @@ function isActive(to: string) {
           <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-teal-500" />
         </div>
         <p class="mt-1.5 text-[10px] leading-4 text-shell-dim/65">
-          已连接本地推理服务
+          {{ inferenceConnected ? '推理服务已接入 · 阿里云百炼云端模型' : '云端推理待配置 · 千问模型未接入' }}
         </p>
       </div>
       <div v-else class="flex justify-center">

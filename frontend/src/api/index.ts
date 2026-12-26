@@ -117,15 +117,43 @@ export const api = {
     return http.get<ApiPage<AudioInput>>('/audio/inputs/').then((r) => r.data.results)
   },
 
-  /** 上传音频特征到后端，调千问判断事件类型 */
+  /** 上传音频特征到后端，调千问判断事件类型（命中配对行为时后端自动做音视频融合） */
   analyzeAudio(payload: {
     volume: number
     peak: number
     frequency: 'low' | 'mid' | 'high'
     duration: number
     inputId?: string
-  }): Promise<{ detected: boolean; type?: string; confidence?: number; reason?: string; eventId?: string }> {
+  }): Promise<{
+    detected: boolean
+    type?: string
+    confidence?: number
+    reason?: string
+    eventId?: string
+    linkedRecognitionId?: string | null
+  }> {
     return http.post('/audio/analyze/', payload).then((r) => r.data)
+  },
+
+  /** 系统能力概览：顶部状态条据此显示推理服务是否已接入云端模型 */
+  getSystemInfo(): Promise<{ inferenceConnected: boolean; inferenceBackend?: string; edgeNodes: number; models: number }> {
+    if (USE_MOCK) return Promise.resolve({ inferenceConnected: false, edgeNodes: 2, models: 5 })
+    return http.get('/system/info/').then((r) => r.data)
+  },
+
+  /** 上传监控画面抽帧到后端，调千问视觉模型判断行为类别（演示视频识别，不走 mock） */
+  analyzeVideoFrame(payload: {
+    frame: string
+    sourceId?: string
+    timestampSec?: number
+  }): Promise<{
+    detected: boolean
+    extended?: boolean
+    reason?: string
+    event?: RecognitionEvent
+  }> {
+    // 视觉模型响应偏慢，单独放宽超时
+    return http.post('/video/analyze/', payload, { timeout: 30_000 }).then((r) => r.data)
   },
 
   listEdgeDevices(): Promise<EdgeDevice[]> {
@@ -149,6 +177,27 @@ export const api = {
     if (USE_MOCK) return mockService.setModelLoadState(id, action)
     return http
       .post<ModelItem>(`/recognition/models/${id}/load/`, { action })
+      .then((r) => r.data)
+  },
+
+  /** 上传模型权重：multipart 导入（同 analyze* 一样始终走真实后端），onProgress 上报 0-100 */
+  importModel(
+    file: File,
+    meta: { kind: 'video' | 'audio'; name?: string; version?: string },
+    onProgress?: (percent: number) => void,
+  ): Promise<ModelItem> {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('kind', meta.kind)
+    if (meta.name) form.append('name', meta.name)
+    if (meta.version) form.append('version', meta.version)
+    return http
+      .post<ModelItem>('/recognition/models/import/', form, {
+        timeout: 300_000,
+        onUploadProgress: (e) => {
+          if (e.total) onProgress?.(Math.round((e.loaded / e.total) * 100))
+        },
+      })
       .then((r) => r.data)
   },
 

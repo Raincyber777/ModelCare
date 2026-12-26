@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Link2, Mic, Plus, Radio, TriangleAlert } from 'lucide-vue-next'
+import { AudioLines, CircleCheck, Link2, Mic, Plus, Radio } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AudioEvent, AudioInput } from '@/types'
 import PageHeader from '@/components/PageHeader.vue'
@@ -17,6 +17,7 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import { formatDateTime, formatPercent, formatRelative } from '@/utils/format'
 import { audioTypeLabel, recognitionStatusMeta } from '@/utils/status'
+import { computeAudioFeatures } from '@/utils/audioFeatures'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -85,6 +86,7 @@ async function loadEvents() {
 onMounted(async () => {
   inputs.value = await api.listAudioInputs()
   await loadEvents()
+  loadFusionCount()
 })
 
 onBeforeUnmount(() => {
@@ -152,22 +154,14 @@ function drawLiveWave() {
 
 async function sendAnalysis() {
   if (!analyser) return
-  const data = new Uint8Array(analyser.frequencyBinCount)
-  analyser.getByteFrequencyData(data)
-  const sum = data.reduce((s, v) => s + v, 0)
-  const volume = sum / data.length / 255
-  const peak = Math.max(...data) / 255
-  // 判断主频频段
-  const low = data.slice(0, 40).reduce((s, v) => s + v, 0)
-  const mid = data.slice(40, 100).reduce((s, v) => s + v, 0)
-  const high = data.slice(100).reduce((s, v) => s + v, 0)
-  const frequency = low > mid && low > high ? 'low' : high > mid && high > low ? 'high' : 'mid'
+  const { volume, peak, frequency } = computeAudioFeatures(analyser)
 
   try {
     const result = await api.analyzeAudio({ volume, peak, frequency, duration: 5 })
     if (result.detected) {
       lastAnalysis.value = `检测到${result.type === 'call' ? '呼叫' : result.type === 'water' ? '水声' : '碰撞声'} (${Math.round((result.confidence ?? 0) * 100)}%)`
       await loadEvents()
+      if (result.linkedRecognitionId) loadFusionCount()
     } else {
       lastAnalysis.value = result.reason ? `无事件：${result.reason}` : '无明显声音事件'
     }
@@ -202,6 +196,24 @@ const audioTaxonomy = [
 ]
 
 const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? null)
+
+/** 采集通道名称：按 inputId 查设备清单，查不到时按浏览器端采集兜底 */
+function inputNameOf(inputId: string | null | undefined): string {
+  if (!inputId) return '浏览器端采集（Web Audio）'
+  return inputs.value.find((i) => i.id === inputId)?.name ?? '浏览器端采集（Web Audio）'
+}
+
+/** 音视频融合：已关联的对数（±60s 窗口内行为↔声音自动配对，后端 fusion 完成） */
+const fusionLinkedTotal = ref(0)
+async function loadFusionCount() {
+  try {
+    fusionLinkedTotal.value = (
+      await api.listAudioEvents({ linked: 'linked', page: 1, pageSize: 1 })
+    ).total
+  } catch {
+    /* 统计失败不影响主列表 */
+  }
+}
 </script>
 
 <template>
@@ -431,12 +443,12 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
               </span>
             </div>
             <p class="mt-3 text-[11px] leading-5 text-ink-500">
-              当行为识别与音频事件在时间窗口内同时命中（如「协助饮水」+「水声」），系统会提升该事件的关联可信度，并在详情中标注关联关系。
+              行为识别与音频事件在 ±60 秒窗口内同时命中（如「协助饮水」+「水声」）时自动双向关联，双方可信度提升为两模型结果均值 + 5% 加成，并在详情中标注关联关系。
             </p>
           </div>
-          <div class="mt-3 flex items-center gap-1.5 rounded-sm bg-warn-100/50 px-2.5 py-2 text-[11px] leading-5 text-warn-600">
-            <TriangleAlert class="h-3 w-3 shrink-0" />
-            融合推理尚未接入
+          <div class="mt-3 flex items-center gap-1.5 rounded-sm bg-teal-100/50 px-2.5 py-2 text-[11px] leading-5 text-teal-700">
+            <CircleCheck class="h-3 w-3 shrink-0" />
+            {{ fusionLinkedTotal > 0 ? `融合推理已接入 · 已关联 ${fusionLinkedTotal} 对事件` : '融合推理已接入 · 等待音视频事件在同一窗口命中' }}
           </div>
         </PanelCard>
       </aside>
@@ -468,7 +480,7 @@ const linkedEvent = computed(() => activeEvent.value?.linkedRecognitionId ?? nul
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">采集通道</dt>
-            <dd class="text-ink-500">未接入</dd>
+            <dd class="text-ink-800">{{ inputNameOf(activeEvent.inputId) }}</dd>
           </div>
           <div class="flex justify-between px-3 py-2 text-xs">
             <dt class="text-ink-500">关联识别事件</dt>

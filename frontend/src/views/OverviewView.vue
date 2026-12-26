@@ -30,9 +30,11 @@ import Sparkline from '@/components/charts/Sparkline.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import { formatBytes, formatDateTime, formatPercent, formatRelative } from '@/utils/format'
+import { useUiStore } from '@/stores/ui'
 import { audioTypeLabel, deviceStatusMeta } from '@/utils/status'
 
 const router = useRouter()
+const ui = useUiStore()
 
 const loading = ref(true)
 const error = ref('')
@@ -284,7 +286,11 @@ const alertItems = computed(() => {
         >
           <div class="flex h-full flex-col gap-4 sm:flex-row sm:items-center">
             <div class="w-full sm:w-[46%]">
-              <DonutChart :data="distribution" :height="190" />
+              <DonutChart
+                :data="distribution"
+                :height="190"
+                :variant="ui.theme === 'dark' ? 'dark' : 'light'"
+              />
             </div>
             <ul class="flex flex-1 flex-col gap-3">
               <li v-for="(item, index) in distribution" :key="item.code" class="group">

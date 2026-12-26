@@ -158,7 +158,8 @@
 
 .care-select-popper--dark .el-select-dropdown__item.is-selected {
   background: rgba(62, 142, 128, 0.18);
-  color: rgb(var(--teal-100));
+  /* 用 -300 亮色（深浅主题共用同一亮色），避免深色主题下 --teal-100 被重定义为深色导致看不清 */
+  color: rgb(var(--teal-300));
 }
 
 .care-select-popper--dark .el-select-dropdown__item.is-selected.is-hovering {
@@ -183,11 +184,21 @@
 
 :root[data-theme='dark'] .care-select-popper .el-select-dropdown__item.is-selected {
   background: rgba(62, 142, 128, 0.18);
-  color: rgb(var(--teal-100));
+  color: rgb(var(--teal-300));
 }
 
 :root[data-theme='dark'] .care-select-popper .el-select-dropdown__item.is-selected.is-hovering {
   background: rgba(62, 142, 128, 0.26);
+}
+
+/* 深色主题下输入框本体：亮墨色文字；聚焦时不再强制白底，改用深色底保持一致观感 */
+:root[data-theme='dark'] .care-select .el-select__wrapper {
+  color: rgb(var(--ink-800));
+}
+
+:root[data-theme='dark'] .care-select .el-select__wrapper.is-focused {
+  background: rgb(var(--surface-muted));
+  box-shadow: inset 0 0 0 1px rgb(var(--brand-500)), 0 0 0 3px rgb(var(--brand-500) / 0.12);
 }
 
 /* el-date-picker 深色面板 */

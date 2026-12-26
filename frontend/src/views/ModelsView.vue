@@ -17,6 +17,7 @@ import PanelCard from '@/components/PanelCard.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppInput from '@/components/ui/AppInput.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import AppTag from '@/components/ui/AppTag.vue'
@@ -33,9 +34,13 @@ const infoOpen = ref(false)
 const activeModel = ref<ModelItem | null>(null)
 const importOpen = ref(false)
 
+// 推理后端真实状态：后端按 DASHSCOPE_API_KEY 是否配置判定
+const inferenceConnected = ref(false)
+
 const videoModels = computed(() => models.value.filter((m) => m.kind === 'video'))
 const audioModels = computed(() => models.value.filter((m) => m.kind === 'audio'))
 const loadedCount = computed(() => models.value.filter((m) => m.loadState === 'loaded').length)
+const missingModels = computed(() => models.value.filter((m) => m.fileState === 'missing'))
 
 async function load() {
   loading.value = true
@@ -46,7 +51,93 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  load()
+  try {
+    inferenceConnected.value = (await api.getSystemInfo()).inferenceConnected
+  } catch {
+    /* 拉取失败保持「待接入」显示 */
+  }
+})
+
+// ── 导入模型：选择/拖拽文件 → 上传（进度）→ SHA-256 校验登记 → 刷新列表 ──
+const ALLOWED_MODEL_EXTS = ['.onnx', '.pt', '.pth', '.engine', '.plan', '.tflite', '.safetensors']
+const fileInput = ref<HTMLInputElement | null>(null)
+const selectedFile = ref<File | null>(null)
+const importKind = ref<'video' | 'audio'>('video')
+const importName = ref('')
+const importVersion = ref('')
+const importing = ref(false)
+const importProgress = ref(0)
+const dragOver = ref(false)
+
+function pickFile() {
+  fileInput.value?.click()
+}
+
+function onFileChosen(e: Event) {
+  const input = e.target as HTMLInputElement
+  acceptFile(input.files?.[0] ?? null)
+  input.value = ''
+}
+
+function acceptFile(file: File | null) {
+  if (!file) return
+  const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
+  if (!ALLOWED_MODEL_EXTS.includes(ext)) {
+    ui.notify('不支持的文件类型', {
+      description: `「${ext || '无后缀'}」不是有效权重格式，仅支持 ${ALLOWED_MODEL_EXTS.join(' / ')}`,
+      tone: 'warn',
+    })
+    return
+  }
+  if (file.size > 500 * 1024 * 1024) {
+    ui.notify('文件超过 500 MB 上限', { description: file.name, tone: 'warn' })
+    return
+  }
+  selectedFile.value = file
+  // 名称/版本从文件名预填：yolov8n-v2.onnx → 名称 yolov8n、版本 v2
+  const stem = file.name.slice(0, file.name.lastIndexOf('.'))
+  const dash = stem.lastIndexOf('-')
+  importName.value = dash > 0 ? stem.slice(0, dash) : stem
+  importVersion.value = dash > 0 ? stem.slice(dash + 1) : 'v1.0'
+}
+
+function onDrop(e: DragEvent) {
+  dragOver.value = false
+  acceptFile(e.dataTransfer?.files?.[0] ?? null)
+}
+
+async function confirmImport() {
+  if (!selectedFile.value || importing.value) return
+  importing.value = true
+  importProgress.value = 0
+  try {
+    const created = await api.importModel(
+      selectedFile.value,
+      {
+        kind: importKind.value,
+        name: importName.value || undefined,
+        version: importVersion.value || undefined,
+      },
+      (percent) => (importProgress.value = percent),
+    )
+    ui.notify('模型导入成功', {
+      description: `${created.name} ${created.version} · SHA-256 校验通过，已登记注册表`,
+      tone: 'ok',
+    })
+    importOpen.value = false
+    selectedFile.value = null
+    await load()
+  } catch (e) {
+    ui.notify('模型导入失败', {
+      description: e instanceof Error ? e.message : '请检查后端服务是否已启动',
+      tone: 'danger',
+    })
+  } finally {
+    importing.value = false
+  }
+}
 
 async function setLoad(model: ModelItem, action: 'load' | 'unload') {
   busyId.value = model.id
@@ -96,7 +187,7 @@ function openInfo(model: ModelItem) {
     <PageHeader
       eyebrow="Model Registry"
       title="模型管理"
-      description="视频与音频识别模型的登记、文件校验与加载状态。当前版本不执行真实推理与训练。"
+      description="视频与音频识别模型的登记、文件校验与加载状态。行为识别已接入阿里云百炼云端模型，本地权重可经此页导入登记。"
     >
       <template #actions>
         <AppButton size="sm" @click="load">
@@ -123,10 +214,12 @@ function openInfo(model: ModelItem) {
           <p class="tnum mt-1 text-xl font-semibold text-ok-600">{{ loadedCount }}<span class="ml-1 text-[11px] font-normal text-ink-400">个</span></p>
         </div>
         <div class="rounded-md border border-line bg-surface px-4 py-3">
-          <p class="text-[11px] text-ink-500">推理设备绑定</p>
+          <p class="text-[11px] text-ink-500">推理后端</p>
           <p class="mt-1 flex items-baseline gap-1.5">
-            <span class="text-md font-semibold text-warn-600">未绑定</span>
-            <span class="text-[11px] text-ink-400">边缘节点未上报加速卡</span>
+            <span class="text-md font-semibold" :class="inferenceConnected ? 'text-ok-600' : 'text-warn-600'">
+              {{ inferenceConnected ? '云端已接入' : '待接入' }}
+            </span>
+            <span class="text-[11px] text-ink-400">{{ inferenceConnected ? '阿里云百炼 DashScope' : '未配置 DASHSCOPE_API_KEY' }}</span>
           </p>
         </div>
       </div>
@@ -183,7 +276,7 @@ function openInfo(model: ModelItem) {
                 </div>
                 <div>
                   <dt class="text-ink-400">推理设备</dt>
-                  <dd class="mt-0.5 text-warn-600">{{ model.runtime ?? '未绑定' }}</dd>
+                  <dd class="mt-0.5" :class="model.runtime ? 'text-ink-700' : 'text-warn-600'">{{ model.runtime ?? '未绑定' }}</dd>
                 </div>
               </dl>
 
@@ -279,7 +372,7 @@ function openInfo(model: ModelItem) {
                 </div>
                 <div>
                   <dt class="text-ink-400">推理设备</dt>
-                  <dd class="mt-0.5 text-warn-600">{{ model.runtime ?? '未绑定' }}</dd>
+                  <dd class="mt-0.5" :class="model.runtime ? 'text-ink-700' : 'text-warn-600'">{{ model.runtime ?? '未绑定' }}</dd>
                 </div>
               </dl>
 
@@ -330,16 +423,18 @@ function openInfo(model: ModelItem) {
           <div class="flex flex-col gap-2.5 text-[11px] leading-6 text-ink-500">
             <p class="flex items-start gap-2">
               <Boxes class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
-              模型文件应放置在仓库根目录的 <code class="rounded-xs bg-surface-muted px-1 font-mono text-[10px] text-ink-700">models/</code>
-              目录中，按「类型-名称-版本」命名；本版本不包含真实权重文件。
+              本地权重经「导入模型」上传至仓库根目录的
+              <code class="rounded-xs bg-surface-muted px-1 font-mono text-[10px] text-ink-700">models/</code>
+              目录，后端自动完成 SHA-256 校验并登记注册表；同名同版本重复导入会覆盖旧登记。
             </p>
             <p class="flex items-start gap-2">
               <CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok-500" />
-              加载/卸载操作由边缘节点执行，前后端仅维护状态与下发指令；Django 视图层不执行推理。
+              行为识别与声音判别已接入阿里云百炼云端模型（qwen3-vl-plus / qwen-plus），通过
+              DASHSCOPE_API_KEY 调用、无需本地加载；本地权重模型的加载指令由边缘节点执行。
             </p>
-            <p class="flex items-start gap-2">
+            <p v-if="missingModels.length" class="flex items-start gap-2">
               <FileWarning class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn-500" />
-              「区域人员存在性检测」模型文件缺失，无法加载。
+              {{ missingModels.map((m) => `「${m.name}」`).join('、') }}模型文件缺失，无法加载；重新导入对应权重即可修复。
             </p>
           </div>
         </PanelCard>
@@ -347,20 +442,28 @@ function openInfo(model: ModelItem) {
         <PanelCard title="推理运行时">
           <dl class="divide-y divide-line/70">
             <div class="flex justify-between py-2 text-xs">
-              <dt class="text-ink-500">运行时</dt>
-              <dd class="text-ink-300">未接入</dd>
+              <dt class="text-ink-500">推理后端</dt>
+              <dd :class="inferenceConnected ? 'text-ink-800' : 'text-warn-600'">
+                {{ inferenceConnected ? '阿里云百炼 DashScope' : '未接入' }}
+              </dd>
             </div>
             <div class="flex justify-between py-2 text-xs">
-              <dt class="text-ink-500">ONNX Runtime</dt>
-              <dd class="text-ink-300">未检测</dd>
+              <dt class="text-ink-500">视觉识别模型</dt>
+              <dd :class="inferenceConnected ? 'font-mono text-[11px] text-ink-800' : 'text-ink-300'">
+                {{ inferenceConnected ? 'qwen3-vl-plus' : '未检测' }}
+              </dd>
             </div>
             <div class="flex justify-between py-2 text-xs">
-              <dt class="text-ink-500">PyTorch</dt>
-              <dd class="text-ink-300">未检测</dd>
+              <dt class="text-ink-500">音频识别模型</dt>
+              <dd :class="inferenceConnected ? 'font-mono text-[11px] text-ink-800' : 'text-ink-300'">
+                {{ inferenceConnected ? 'qwen-plus' : '未检测' }}
+              </dd>
             </div>
             <div class="flex justify-between py-2 text-xs">
               <dt class="text-ink-500">推理设备</dt>
-              <dd class="text-warn-600">未绑定加速卡</dd>
+              <dd :class="inferenceConnected ? 'text-ok-600' : 'text-warn-600'">
+                {{ inferenceConnected ? '云端 GPU 集群（阿里云）' : '未绑定加速卡' }}
+              </dd>
             </div>
           </dl>
         </PanelCard>
@@ -422,40 +525,102 @@ function openInfo(model: ModelItem) {
     <AppModal
       v-model:open="importOpen"
       title="导入识别模型"
-      description="上传模型文件并登记元信息。"
+      description="上传权重文件并登记元信息，后端自动完成 SHA-256 校验。"
       size="md"
     >
       <div class="flex flex-col gap-3.5">
-        <div class="rounded-md border border-dashed border-line-strong/70 bg-surface-muted/40 px-4 py-8 text-center">
-          <UploadCloud class="mx-auto h-5 w-5 text-ink-300" />
-          <p class="mt-2 text-xs text-ink-600">拖拽模型文件到此处，或点击选择文件</p>
-          <p class="mt-1 text-[11px] text-ink-400">支持 .onnx / .pt / .engine，单个文件不超过 500 MB</p>
+        <input
+          ref="fileInput"
+          type="file"
+          class="hidden"
+          accept=".onnx,.pt,.pth,.engine,.plan,.tflite,.safetensors"
+          @change="onFileChosen"
+        />
+        <div
+          class="cursor-pointer rounded-md border border-dashed px-4 py-8 text-center transition-colors"
+          :class="dragOver ? 'border-brand-500 bg-brand-50/60' : 'border-line-strong/70 bg-surface-muted/40 hover:border-brand-400'"
+          role="button"
+          tabindex="0"
+          @click="pickFile"
+          @keydown.enter.prevent="pickFile"
+          @dragover.prevent="dragOver = true"
+          @dragleave.prevent="dragOver = false"
+          @drop.prevent="onDrop"
+        >
+          <UploadCloud class="mx-auto h-5 w-5" :class="selectedFile ? 'text-ok-500' : 'text-ink-300'" />
+          <template v-if="!selectedFile">
+            <p class="mt-2 text-xs text-ink-600">拖拽模型文件到此处，或点击选择文件</p>
+            <p class="mt-1 text-[11px] text-ink-400">支持 .onnx / .pt / .pth / .engine / .tflite / .safetensors，单个文件不超过 500 MB</p>
+          </template>
+          <template v-else>
+            <p class="mt-2 truncate text-xs font-medium text-ink-800">{{ selectedFile.name }}</p>
+            <p class="tnum mt-1 text-[11px] text-ink-400">{{ (selectedFile.size / 1024 / 1024).toFixed(1) }} MB · 点击可重新选择</p>
+          </template>
         </div>
+
+        <div v-if="importing" class="flex items-center gap-2.5">
+          <div class="h-1.5 flex-1 overflow-hidden rounded-pill bg-surface-muted">
+            <div
+              class="h-full rounded-pill bg-brand-500 transition-[width] duration-200"
+              :style="{ width: `${importProgress}%` }"
+            />
+          </div>
+          <span class="tnum text-[11px] text-ink-500">{{ importProgress }}%</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-ink-600">模型类型</label>
+            <div class="flex rounded-sm border border-line p-0.5">
+              <button
+                type="button"
+                class="flex-1 rounded-xs px-2 py-1.5 text-xs transition-colors"
+                :class="importKind === 'video' ? 'bg-brand-600 text-white' : 'text-ink-500 hover:bg-surface-muted'"
+                @click="importKind = 'video'"
+              >
+                视频识别
+              </button>
+              <button
+                type="button"
+                class="flex-1 rounded-xs px-2 py-1.5 text-xs transition-colors"
+                :class="importKind === 'audio' ? 'bg-teal-600 text-white' : 'text-ink-500 hover:bg-surface-muted'"
+                @click="importKind = 'audio'"
+              >
+                音频识别
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-ink-600">模型名称</label>
+            <AppInput v-model="importName" size="sm" placeholder="从文件名识别" :disabled="importing" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-xs font-medium text-ink-600">版本</label>
+            <AppInput v-model="importVersion" size="sm" placeholder="v1.0" :disabled="importing" />
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 text-xs">
           <div class="rounded-sm border border-line px-3 py-2">
             <p class="text-[11px] text-ink-400">存储位置</p>
-            <p class="mt-1 font-mono text-[11px] text-ink-700">models/video/</p>
+            <p class="mt-1 font-mono text-[11px] text-ink-700">models/{{ importKind }}/</p>
           </div>
           <div class="rounded-sm border border-line px-3 py-2">
             <p class="text-[11px] text-ink-400">校验方式</p>
-            <p class="mt-1 text-[11px] text-ink-700">SHA-256 文件校验</p>
+            <p class="mt-1 text-[11px] text-ink-700">SHA-256 文件校验（后端流式计算）</p>
           </div>
         </div>
       </div>
       <template #footer>
-        <AppButton size="sm" @click="importOpen = false">取消</AppButton>
+        <AppButton size="sm" :disabled="importing" @click="importOpen = false">取消</AppButton>
         <AppButton
           size="sm"
           variant="primary"
-          @click="
-            importOpen = false;
-            ui.notify('模型文件上传暂未开放', {
-              description: '请将真实权重放入 models/ 目录，并通过后端管理接口登记。',
-              tone: 'warn',
-            })
-          "
+          :loading="importing"
+          :disabled="!selectedFile"
+          @click="confirmImport"
         >
-          确认导入
+          {{ importing ? `上传中 ${importProgress}%` : '确认导入' }}
         </AppButton>
       </template>
     </AppModal>

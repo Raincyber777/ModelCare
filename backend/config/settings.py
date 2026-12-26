@@ -3,10 +3,21 @@
 开发阶段：SQLite + DRF + CORS。识别推理不在 Django 进程中执行，
 由独立 ai_engine 通过边缘节点暴露的服务完成。
 """
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
+
+# 本地敏感配置（DASHSCOPE_API_KEY 等）从 backend/.env 读取，该文件不入版本库；
+# 已存在的环境变量优先，便于不同启动方式覆盖。
+_env_file = BASE_DIR / '.env'
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding='utf-8').splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith('#') and '=' in _line:
+            _key, _, _value = _line.partition('=')
+            os.environ.setdefault(_key.strip(), _value.strip())
 
 SECRET_KEY = 'django-insecure-dev-only-change-in-production'
 DEBUG = True

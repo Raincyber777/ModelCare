@@ -211,7 +211,7 @@ async function review(action: 'confirm' | 'dismiss') {
           v-else
           class="rounded-md border border-dashed border-line-strong/70 px-3 py-3 text-[11px] leading-5 text-ink-400"
         >
-          该识别结果未关联音频事件。音频采集设备尚未接入，音视频融合判断暂不可用。
+          该识别结果未关联音频事件。±60 秒窗口内未出现配对声音（水声 / 呼叫 / 碰撞声），保持独立判定；声音判别由千问云端模型完成，命中时自动融合并提升可信度。
         </p>
       </section>
     </template>

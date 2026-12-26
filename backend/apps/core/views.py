@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 from django.db.models import Count
@@ -14,6 +15,13 @@ from apps.video.models import VideoSource
 from .models import CacheState, SyncBatch
 from .serializers import CacheStateSerializer, SyncBatchSerializer
 
+INFERENCES_BACKEND = '阿里云百炼 DashScope（qwen3-vl-plus / qwen-plus）'
+
+
+def _inference_connected() -> bool:
+    """推理是否已接入：行为/音频识别均通过 DashScope 云端模型完成，配置了 key 即视为接入。"""
+    return bool(os.environ.get('DASHSCOPE_API_KEY'))
+
 
 @api_view(['GET'])
 def health(request):
@@ -29,7 +37,7 @@ def health(request):
             'service': 'care-process-monitoring',
             'version': '1.0.0',
             'database': 'ok' if db_ok else 'unavailable',
-            'inference': 'not_connected',
+            'inference': 'connected' if _inference_connected() else 'not_connected',
             'time': timezone.now(),
         }
     )
@@ -197,9 +205,11 @@ def cache_auto_resume(request):
 @api_view(['GET'])
 def system_info(request):
     """系统能力概览：用于前端顶部状态条与设置页。"""
+    connected = _inference_connected()
     return Response(
         {
-            'inferenceConnected': False,
+            'inferenceConnected': connected,
+            'inferenceBackend': INFERENCES_BACKEND if connected else '',
             'edgeNodes': EdgeDevice.objects.count(),
             'models': ModelRegistry.objects.count(),
             'realtime': {'protocol': 'websocket', 'status': 'reserved'},

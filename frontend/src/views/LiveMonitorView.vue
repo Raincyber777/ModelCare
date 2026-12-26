@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   AudioLines,
@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Square,
 } from 'lucide-vue-next'
-import { api } from '@/api'
+import { api, USE_MOCK } from '@/api'
 import type { AudioEvent, RecognitionEvent, VideoSource } from '@/types'
 import { subscribeLiveFeed } from '@/mock/realtime'
 import PageHeader from '@/components/PageHeader.vue'
@@ -57,6 +57,8 @@ function tickClock() {
 
 function startFeed() {
   if (stopFeed) return
+  // 真实接口模式下不再注入模拟事件，右侧面板只展示真实模型产出
+  if (!USE_MOCK) return
   stopFeed = subscribeLiveFeed((tick) => {
     liveEvents.value = [tick.recognition, ...liveEvents.value].slice(0, 12)
     if (tick.audio) audioPool.value = [tick.audio, ...audioPool.value].slice(0, 30)
@@ -67,6 +69,76 @@ function stopLiveFeed() {
   stopFeed?.()
   stopFeed = null
 }
+
+/* —— 演示模式：本地视频作为监控画面，模型识别产出真实事件 —— */
+const demoFiles = ref<Record<string, { file: File; url: string }>>({})
+
+const hasDemo = computed(() => Object.keys(demoFiles.value).length > 0)
+
+// 有演示视频在播时停掉 mock 流，让右侧事件面板只展示真实模型产出
+watch(hasDemo, (active) => {
+  if (active) stopLiveFeed()
+  else if (!paused.value) startFeed()
+})
+
+function setDemoFile(sourceId: string, file: File) {
+  const prev = demoFiles.value[sourceId]
+  if (prev) URL.revokeObjectURL(prev.url)
+  demoFiles.value[sourceId] = { file, url: URL.createObjectURL(file) }
+}
+
+function stopDemo(sourceId: string) {
+  const prev = demoFiles.value[sourceId]
+  if (prev) URL.revokeObjectURL(prev.url)
+  const next = { ...demoFiles.value }
+  delete next[sourceId]
+  demoFiles.value = next
+}
+
+/** 演示中的通道在本页按在线呈现（仅展示层覆盖，不写库） */
+function demoSource(source: VideoSource): VideoSource {
+  return demoFiles.value[source.id] ? { ...source, status: 'online', note: '演示视频回放分析中' } : source
+}
+
+function demoPlaybackOf(sourceId: string): { url: string; fileName: string } | null {
+  const entry = demoFiles.value[sourceId]
+  return entry ? { url: entry.url, fileName: entry.file.name } : null
+}
+
+function onFrameAnalyzed(result: { detected: boolean; extended?: boolean; event?: RecognitionEvent }) {
+  if (!result.detected || !result.event) return
+  const event = result.event
+  // 合并窗口内被延长的事件已存在于列表，原地更新避免 key 重复
+  const exists = liveEvents.value.some((e) => e.id === event.id)
+  liveEvents.value = exists
+    ? liveEvents.value.map((e) => (e.id === event.id ? event : e))
+    : [event, ...liveEvents.value].slice(0, 12)
+}
+
+function onAudioAnalyzed(result: {
+  detected: boolean
+  type?: string
+  confidence?: number
+  eventId?: string
+  linkedRecognitionId?: string | null
+}) {
+  if (!result.detected || !result.eventId) return
+  const event: AudioEvent = {
+    id: result.eventId,
+    type: (result.type ?? 'call') as AudioEvent['type'],
+    confidence: result.confidence ?? 0,
+    occurredAt: new Date().toISOString(),
+    inputId: null,
+    linkedRecognitionId: result.linkedRecognitionId ?? null,
+    status: 'review',
+    origin: 'live',
+  }
+  audioPool.value = [event, ...audioPool.value].slice(0, 30)
+}
+
+onBeforeUnmount(() => {
+  Object.values(demoFiles.value).forEach((d) => URL.revokeObjectURL(d.url))
+})
 
 function togglePause() {
   paused.value = !paused.value
@@ -170,7 +242,7 @@ function onReviewed(updated: RecognitionEvent) {
     <PageHeader
       eyebrow="Real-time Monitoring"
       title="实时监控"
-      description="多路视频统一监测与实时识别事件观察。当前尚未接入 RTSP，画面区域为通道占位，不展示任何模拟视频。"
+      description="多路视频统一监测与实时识别事件观察。可将本地视频上传到任一通道作为演示画面，由千问视觉模型实时识别护理行为并产生真实事件。"
     >
       <template #actions>
         <div class="hidden items-center gap-2 rounded-sm border border-line bg-surface px-2.5 py-1.5 sm:flex">
@@ -221,10 +293,15 @@ function onReviewed(updated: RecognitionEvent) {
           <VideoMonitorCard
             v-for="source in gridSources"
             :key="source.id"
-            :source="source"
+            :source="demoSource(source)"
             :selected="source.id === selectedId"
+            :demo="demoPlaybackOf(source.id)"
             @select="select"
             @expand="expand"
+            @demo-file="(f: File) => setDemoFile(source.id, f)"
+            @demo-stop="stopDemo(source.id)"
+            @frame-analyzed="onFrameAnalyzed"
+            @audio-analyzed="onAudioAnalyzed"
           />
           <div
             v-if="gridSources.length < 4"
@@ -245,10 +322,15 @@ function onReviewed(updated: RecognitionEvent) {
           <div class="mx-auto w-full max-w-[1080px]">
             <VideoMonitorCard
               v-if="selected"
-              :source="selected"
-              selected
+              :source="demoSource(selected)"
+              :selected="true"
+              :demo="demoPlaybackOf(selected.id)"
               @select="select"
               @expand="expand"
+              @demo-file="(f: File) => setDemoFile(selected?.id ?? '', f)"
+              @demo-stop="selected && stopDemo(selected.id)"
+              @frame-analyzed="onFrameAnalyzed"
+              @audio-analyzed="onAudioAnalyzed"
             />
           </div>
           <div class="flex gap-2 overflow-x-auto pb-1">
@@ -285,10 +367,15 @@ function onReviewed(updated: RecognitionEvent) {
           <div class="mx-auto w-full max-w-[1080px]">
             <VideoMonitorCard
               v-if="selected"
-              :source="selected"
-              selected
+              :source="demoSource(selected)"
+              :selected="true"
+              :demo="demoPlaybackOf(selected.id)"
               @select="select"
               @expand="expand"
+              @demo-file="(f: File) => setDemoFile(selected?.id ?? '', f)"
+              @demo-stop="selected && stopDemo(selected.id)"
+              @frame-analyzed="onFrameAnalyzed"
+              @audio-analyzed="onAudioAnalyzed"
             />
           </div>
           <div class="flex gap-2 overflow-x-auto pb-1">
@@ -475,10 +562,10 @@ function onReviewed(updated: RecognitionEvent) {
               </span>
               <div>
                 <p class="text-xs font-medium text-ink-800">环境音频通道</p>
-                <p class="text-[10px] text-ink-400">未配置采集设备</p>
+                <p class="text-[10px] text-ink-400">未配置独立采集设备 · 识别经由千问云端模型</p>
               </div>
             </div>
-            <StatusIndicator tone="idle" label="未接入" variant="pill" />
+            <StatusIndicator tone="ok" label="云端识别 · 已接入" variant="pill" />
           </div>
           <p class="mt-2.5 flex items-center gap-1.5 text-[11px] leading-5 text-ink-500">
             <Clock class="h-3 w-3 text-ink-300" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import {
@@ -16,11 +16,22 @@ import {
 } from 'lucide-vue-next'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { api } from '@/api'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 
 const accountOpen = ref(false)
 const helpOpen = ref(false)
+
+// 推理服务状态：后端按 DASHSCOPE_API_KEY 是否配置返回（行为/音频识别均走云端模型）
+const inferenceConnected = ref(false)
+onMounted(async () => {
+  try {
+    inferenceConnected.value = (await api.getSystemInfo()).inferenceConnected
+  } catch {
+    /* 拉取失败保持「待接入」显示 */
+  }
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -100,7 +111,12 @@ async function signOut() {
       <div class="hidden items-center gap-2 rounded-pill border border-line bg-surface px-2.5 py-1 md:flex">
         <StatusIndicator tone="ok" label="系统运行正常" pulse size="sm" />
         <span class="h-3 w-px bg-line" />
-        <span class="text-[11px] text-ink-400">推理服务 · 待接入</span>
+        <StatusIndicator
+          :tone="inferenceConnected ? 'ok' : 'warn'"
+          :label="inferenceConnected ? '推理服务 · 云端模型已接入' : '推理服务 · 待接入'"
+          :pulse="inferenceConnected"
+          size="sm"
+        />
       </div>
 
       <div class="mx-1 hidden h-4 w-px bg-line md:block" />
