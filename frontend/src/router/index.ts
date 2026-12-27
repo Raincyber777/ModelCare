@@ -102,5 +102,5 @@ router.beforeEach((to) => {
 
 router.afterEach((to) => {
   const title = (to.meta.title as string) || ''
-  document.title = title ? `${title} · 护程` : '护程 · CARE PROCESS MONITORING'
+  document.title = title ? `${title} · 照护行为实时识别软件` : '基于多模态边缘计算的照护行为实时识别软件'
 })

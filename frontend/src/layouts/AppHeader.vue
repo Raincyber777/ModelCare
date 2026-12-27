@@ -99,7 +99,7 @@ async function signOut() {
 
     <!-- 面包屑 -->
     <div class="flex min-w-0 items-center gap-1.5 text-sm">
-      <span class="hidden text-ink-400 sm:inline">护程</span>
+      <span class="hidden text-ink-400 sm:inline">照护行为实时识别软件</span>
       <ChevronRight class="hidden h-3 w-3 shrink-0 text-ink-300 sm:inline" />
       <span class="hidden text-ink-500 sm:inline">{{ group }}</span>
       <ChevronRight class="hidden h-3 w-3 shrink-0 text-ink-300 sm:inline" />

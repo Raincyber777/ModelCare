@@ -34,7 +34,7 @@ async function onSubmit() {
   try {
     await session.login(account.value.trim(), password.value)
     ui.notify('登录成功', {
-      description: `欢迎回到护程，${session.user?.name ?? ''}。`,
+      description: `欢迎回来，${session.user?.name ?? ''}。`,
       tone: 'ok',
     })
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
@@ -100,9 +100,9 @@ function forgotPassword() {
       <div class="relative flex items-center gap-3">
         <BrandMark :size="38" />
         <div>
-          <p class="font-serif text-[22px] font-semibold leading-6 tracking-[0.22em] text-white">护程</p>
+          <p class="font-serif text-[16px] font-semibold leading-5 tracking-[0.06em] text-white">基于多模态边缘计算的照护行为实时识别软件</p>
           <p class="mt-1 text-[9px] font-medium uppercase tracking-[0.24em] text-shell-dim/70">
-            Care Process Monitoring
+            Real-time Care Behavior Recognition
           </p>
         </div>
       </div>
@@ -156,8 +156,8 @@ function forgotPassword() {
         <div class="flex items-center gap-2.5">
           <BrandMark :size="30" />
           <div>
-            <p class="font-serif text-lg font-semibold leading-5 tracking-[0.18em] text-ink-900">护程</p>
-            <p class="text-[8px] uppercase tracking-[0.16em] text-ink-400">Care Process Monitoring</p>
+            <p class="font-serif text-[13px] font-semibold leading-4 tracking-[0.02em] text-ink-900">基于多模态边缘计算的照护行为实时识别软件</p>
+            <p class="text-[8px] uppercase tracking-[0.16em] text-ink-400">Real-time Care Behavior Recognition</p>
           </div>
         </div>
       </div>
@@ -168,7 +168,7 @@ function forgotPassword() {
             <span class="h-px w-6 bg-line-strong" />
             登录工作台
           </p>
-          <h2 class="text-[26px] font-semibold tracking-tight text-ink-900">欢迎回到护程</h2>
+          <h2 class="text-[26px] font-semibold tracking-tight text-ink-900">欢迎回来</h2>
           <p class="mt-2 text-sm leading-6 text-ink-500">
             使用机构分配的账号登录照护行为实时监测工作台。
           </p>
@@ -237,7 +237,7 @@ function forgotPassword() {
       </div>
 
       <p class="text-center text-[11px] text-ink-300">
-        © 2026 护程 CARE PROCESS MONITORING
+        © 2026 基于多模态边缘计算的照护行为实时识别软件
       </p>
     </section>
   </div>

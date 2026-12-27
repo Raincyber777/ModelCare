@@ -1,5 +1,5 @@
 /**
- * 护程 · 设计令牌（Design Tokens）
+ * 照护行为实时识别软件 · 设计令牌（Design Tokens）
  * 单一数据源：Tailwind 主题与组件样式均引用此处的 CSS 变量。
  * 颜色以 RGB 通道存储，以便 Tailwind 透明度修饰符正常工作。
  */

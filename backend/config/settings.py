@@ -1,5 +1,5 @@
 """
-护程 · Django 配置
+基于多模态边缘计算的照护行为实时识别软件 · Django 配置
 开发阶段：SQLite + DRF + CORS。识别推理不在 Django 进程中执行，
 由独立 ai_engine 通过边缘节点暴露的服务完成。
 """

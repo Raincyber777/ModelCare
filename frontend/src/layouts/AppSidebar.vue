@@ -107,9 +107,9 @@ function isActive(to: string) {
       <BrandMark :size="32" />
       <Transition name="fade">
         <div v-if="!collapsed" class="min-w-0 flex-1">
-          <p class="font-serif text-[19px] font-semibold leading-5 tracking-[0.16em] text-white">护程</p>
-          <p class="mt-1 truncate text-[8.5px] font-medium uppercase tracking-[0.16em] text-shell-dim/70">
-            Care Process Monitoring
+          <p class="font-serif text-[11.5px] font-semibold leading-[1.4] tracking-[0.02em] text-white">基于多模态边缘计算的照护行为实时识别软件</p>
+          <p class="mt-0.5 truncate text-[8px] font-medium uppercase tracking-[0.12em] text-shell-dim/70">
+            Real-time Care Behavior Recognition
           </p>
         </div>
       </Transition>

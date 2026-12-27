@@ -166,7 +166,7 @@ async function exportCsv() {
         e.origin === 'demo' ? '系统数据' : '真实数据',
       ]),
     ]
-    downloadCsv(`护程-识别记录-${rangeLabel(range.value)}.csv`, rows)
+    downloadCsv(`照护行为实时识别软件-识别记录-${rangeLabel(range.value)}.csv`, rows)
     ui.notify('已导出当前筛选结果', {
       description: `共 ${result.items.length} 条记录。`,
       tone: 'ok',
